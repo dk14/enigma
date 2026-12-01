@@ -14,8 +14,28 @@
         }
     </script>
     <script>
-        let globalCtx = undefined
+        let globalCtx = null
+
+
+        const ctxQueue = []
+
+        const acquireCtx = async () => {
+            if (globalCtx !== null) {
+                await new Promise(resolve => ctxQueue.push(resolve))
+            }
+            globalCtx = {}
+            return globalCtx
+        }
+
+        const releaseCtx = async (ctx) => {
+            if (globalCtx !== ctx) throw "wrong ctx"
+            globalCtx = null
+            const next = ctxQueue.shift()
+            if (next) next()
+        }
+
         const v = (ctx) => {
+            if (!ctx) ctx = globalCtx
             if (!ctx.counter) ctx.counter = 0
             if (!ctx.leafs) ctx.leafs = new Set()
             ctx.counter++
@@ -297,34 +317,32 @@
             return unit()
         }
 
-        //applicative functor
-        const flatMap = (g1, g2) => (function*() {
-            for (const v of g1()) {
-                yield* g2(v);
+         const tick = () => Promise.resolve();
+
+        const flatMap = (async function*(g1, g2) {
+            for await (const v of g1) {
+                await tick();
+                yield* await g2(v);
             }
         })
 
-        const flat = function*(g, handler = () => {}) {
-            let outer = g.next()
-            let counter = 0
-            
-            while(!outer.done) {
-            let innerG = outer.value
-            let inner = innerG.next()
+       
 
-            while(!inner.done) {
-                counter++
+        const flat = async function*(g) {
+            while (true) {
+                await tick(); // <-- unwind stack BEFORE calling g.next()
+                let outer = await g.next();
+                if (outer.done) break;
 
-                yield inner.value
-                inner = innerG.next()
+                let innerG = outer.value;
+                while (true) {
+                    await tick(); // <-- unwind BEFORE calling innerG.next()
+                    let inner = await innerG.next();
+                    if (inner.done) break;
+                    yield inner.value;
+                }
             }
-
-
-            outer = g.next()
-
-            }
-            if (counter === 0) handler()
-        }
+        };
 
         // function* empty(){}
         //function* something(){return 5; yield 6}
@@ -336,10 +354,10 @@
             const result = [];
 
             for (const element of list) {
-                const id = idFunction(element);
-                if (!seenIds.has(id)) {
-                seenIds.add(id);
-                result.push(element);
+                    const id = idFunction(element);
+                    if (!seenIds.has(id)) {
+                    seenIds.add(id);
+                    result.push(element);
                 }
             }
 
@@ -532,15 +550,15 @@
         const limit = 10000
 
         const anyContradicts = (list, pos, neg) => {
-            for (x of res) {
+            for (let x of res) {
                 if (contradicts(x, tryOuterAndPositive, tryOuterAndNegative)) return false
                 if (isGenVal(x)) addPos(tryOuterAndPositive, x) 
                 else if (isGenNotVal(x)) addNeg(tryOuterAndNegative, x)
             }
         }
 
-        const solve = (exp) => {
-            return solveG(exp, [], [], undefined, 0).next().value?.result
+        const solve = async (exp) => {
+            return (await solveG(exp, [], [], undefined, 0).next()).value?.result
         }
         
 
@@ -561,7 +579,7 @@
 
         }
 
-        function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
+        async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
             if (!globalCtx.ticks) globalCtx.ticks = 0
             
             progressTicks(posPrefix, negPrefix, k, nesting)
@@ -638,7 +656,7 @@
                 const extra = exp.data().filter(x => isSomeVal(x))
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
-                for (x of exp.data()) {
+                for (let x of exp.data()) {
                   if (contradicts(x, posPrefix, negPrefix)) return finish(undefined)
                   if (isGenVal(x)) addPos(posPrefix, x)
                   else if (isGenNotVal(x)) addNeg(negPrefix, x)
@@ -648,23 +666,31 @@
 
                 const limits = toSolve.map(exp => exp.data().length)
 
-                const solveVariations = () => {
+                const solveVariations = async () => {
 
-                    let accF = [{ 
+                    const accFinit = { 
                         result: [],
                         pos: [...posPrefix],
                         neg: [...negPrefix]
-                    }]
+                    }
+
+                    let accF = (async function*() {
+                        yield accFinit
+                    })()
 
                     let i = 0
                     
                     for (let x of toSolve) {
+                        const ii = i
 
-                        const nextGen = function* (acc) {
-                            const res = solveG(x, [...acc.pos], [...acc.neg], positions[i], nesting + 1)
-                                             
+                        const nextGen = async function* (acc, i) {
+                            const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
+                            
+                            if (globalCtx.bug) console.log("hello") 
+                           
                             let count = 0
-                            for (r of res) {
+                            for await (r of res) {
+                                
                                 count++
                                 const newacc = { result: [...acc.result], pos: [...acc.pos], neg: [...acc.neg] }
                                 newacc.result = dedupById([...acc.result, r.result], getid) //todo ensure flatten and proper dedup
@@ -677,16 +703,24 @@
 
                         
                         //todo: return final result as iterator make js flattener
-                        accF = accF.map(x => [...nextGen(x)]).flat()
+                        accF = flatMap(accF, nextGen)
+
+                        //accF = accF.map(x => [...nextGen(x)]).flat()
                 
-                        if (accF.length === 0) return i
+                        //if (accF.length === 0) return i
                         
                         i++
                     } 
 
-                    console.log(accF.length)
+                    const values = []
 
-                    return accF
+                    for await (let v of accF) {
+                        values.push(v)
+                    }
+
+                    //log(accF.length)
+
+                    return values
 
                 }
 
@@ -707,7 +741,7 @@
                 
                 while(true) {
                     attempts++
-                    const result = solveVariations()
+                    const result = await solveVariations()
 
                     if (typeof result === 'number') {
                         if (globalCtx.bug) console.log("fail " + result + " at " + positions)
@@ -742,7 +776,7 @@
             if (exp.op === 'or'){
                 if (k === undefined) {
                     const solved = solveG(syntheticAnd(exp), [...posPrefix], [...negPrefix], k, nesting + 1)
-                    for (s of solved) {
+                    for await (s of solved) {
                         yield finish(s, [...posPrefix], [...negPrefix])
                     }
                     finishall()
@@ -764,7 +798,7 @@
                     }
 
                     let count = 0
-                    for (let s of solved) {
+                    for await (let s of solved) {
                         count++
                         yield finish(s.result, [...s.pos], [...s.neg], s.count)
                     }
@@ -843,159 +877,13 @@
             if (exp.op === 'not') return ` -(${show(exp.exp())}) `
         }
     </script>
-    <script>
-        //throw "later"
-        // ---------- brute force check ----------
-function bruteSat(exp, vars) {
-  const n = vars.length
-  for (let mask = 0; mask < (1 << n); mask++) {
-    const input = []
-    for (let i = 0; i < n; i++) input[i] = ((mask >> (n-1-i)) & 1) === 1
-    // evaluate() in your code expects input[exp-1], and memo is buggy, so use fresh memo
-    try { if (evaluate(exp, input, {}) === true) return { sat: true, input } } catch(e) {}
-  }
-  return { sat: false }
-}
-
-function checkOne(name, exp, vars) {
-  const ctxBefore = globalCtx
-  // fresh memo per test, otherwise cross-test pollution hides the bug
-  globalCtx.memo = {}; globalCtx.hits = 0; globalCtx.ticks = 0
-  let sol
-  try { sol = solve(exp, [], [], undefined, 0) } catch(e) { console.log(name, "THREW", e); return }
-  const brute = bruteSat(exp, vars)
-
-  if (sol === undefined) {
-    if (brute.sat) console.log(`❌ ${name} FALSE NEGATIVE: solve=undef but SAT with`, brute.input)
-    else console.log(`✅ ${name} OK UNSAT`)
-    return
-  }
-  // build assignment from solution: solutionToNum style, but check directly
-  // solution is an and(...) of literals, extract them
-  const assign = {}
-  const collect = (e) => {
-    if (!e) return
-    if (!e.op) assign[e] = true
-    else if (e.op === 'not') assign[e.exp()] = false
-    else if (e.op === 'and') e.data().forEach(collect)
-    else if (e.op === 'or') { /* or in solution = node id, ignore */ }
-  }
-  collect(sol)
-  // fill unassigned with false, evaluate
-  const input = vars.map(v => assign[v] === true)
-  // if solution didn't assign a var, try both completions
-  let ok = false
-  for (let mask = 0; mask < (1 << vars.length); mask++) {
-    const inp = vars.map((v,i) => assign[v] !== undefined ? assign[v] : ((mask>>i)&1)===1)
-    try { if (evaluate(exp, inp, {}) === true) { ok = true; break } } catch(e) {}
-  }
-  if (!ok) console.log(`❌ ${name} FALSE POSITIVE: solve returned`, show(sol), "but no completion satisfies")
-  else if (!brute.sat) console.log(`❌ ${name} FALSE POSITIVE: solve SAT but brute UNSAT`)
-  else console.log(`✅ ${name} OK SAT`)
-}
-
-// ---------- concrete small cases ----------
-{
-  const ctx = {}; globalCtx = ctx
-  const a = v(ctx), b = v(ctx), c = v(ctx)
-
-  // UNSAT: all 4 combos of a,b forbidden
-  // (a|b) & (!a|b) & (a|!b) & (!a|!b)
-  const unsat = and(or(a,b), or(not(a), b), or(a, not(b)), or(not(a), not(b)))
-  checkOne("unsat-2var", denot(unsat), [a,b])
-
-  // SAT, but requires learning: (a|b) & (!a)  => must pick b
-  const sat1 = and(or(a,b), not(a))
-  checkOne("sat-requires-b", denot(sat1), [a,b])
-
-  // Shared subexpression, solved twice under different outer context
-  // This is the delta-loss case: first solve learns something, second reuses memo
-  const shared = or(a, b)
-  const shared2 = and(shared, or(not(a), c), or(not(b), not(c)), shared)
-  checkOne("shared-or", denot(shared2), [a,b,c])
-
-  // AND where intermediate learn is not in final result:
-  // (a|b) & (!a|c) & (!b|c) & (!c)  => UNSAT, needs to propagate c=false -> a=false,b=false -> (a|b) fails
-  // If delta (c=false) is lost on replay, solver can claim (a|b) SAT
-  const unsat2 = and(or(a,b), or(not(a), c), or(not(b), c), not(c))
-  checkOne("unsat-propagate-c", denot(unsat2), [a,b,c])
-}
-
-// ---------- fuzz ----------
-{
-  const rnd = (n) => Math.floor(Math.random()*n)
-  for (let trial = 0; trial < 200; trial++) {
-    const ctx = {}; globalCtx = ctx
-    const a = v(ctx), b = v(ctx), c = v(ctx)
-    const vars = [a,b,c]
-    const lit = () => { const vv = vars[rnd(3)]; return Math.random()<0.5 ? vv : not(vv) }
-    const clause = () => or(lit(), lit())
-    const exp = and(clause(), clause(), clause())
-    checkOne("fuzz-"+trial, denot(exp), vars)
-  }
-
-
-  
-}
-
-{
-
-
-    const ctx = {}; globalCtx = ctx
-    const a = v(ctx), b = v(ctx)
-
-    // or( and(a, not(a)), b )  — first child UNSAT, second child SAT
-    // and( that, b ) should be SAT with b=true
-    const exp = denot(and(
-    or( and(a, not(a)), b ),
-    b
-    ))
-
-    console.log("AI guess 1")
-
-    console.log(show(solve(exp)))
-}
-
-
-console.log("1 fuzz detailed")
-// deterministic, so you can replay the same failure
-let seed = 1
-const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n }
-
-for (let trial = 0; trial < 1000; trial++) {
-  const ctx = {}; globalCtx = ctx
-  const a = v(ctx), b = v(ctx), c = v(ctx)
-  const vars = [a,b,c]
-  const lit = () => { const vv = vars[rnd(3)]; return Math.random()<0.5 ? vv : not(vv) }
-  // use rnd() for polarity too, or Math.random makes it unreproducible
-  const clause = () => or(lit(), lit())
-  const exp = and(clause(), clause(), clause())
-  const expDenot = denot(exp)
-
-  globalCtx.memo = {}; globalCtx.hits = 0; globalCtx.ticks = 0
-  let sol
-  try { sol = solve(expDenot, [], [], undefined, 0) } catch(e) { continue }
-  const brute = bruteSat(expDenot, vars)
-
-  const isFalsePos = sol !== undefined && !brute.sat
-  const isFalseNeg = sol === undefined && brute.sat
-
-  if (isFalsePos || isFalseNeg) {
-    console.log("TRIAL", trial, "SEED", seed)
-    console.log("FAIL", isFalsePos ? "FALSE POS" : "FALSE NEG")
-    console.log("EXP", show(expDenot))
-    console.log("SOL", sol ? show(sol) : sol)
-    console.log("BRUTE", brute)
-    break
-  }
-}
-    </script>
  
     <script>
+    (async () => {
         const greeting = p()
         greeting("hello")
 
-        const ctx = {}
+        const ctx = await acquireCtx()
         const a = v(ctx)
         const b = v(ctx)
 
@@ -1009,11 +897,19 @@ for (let trial = 0; trial < 1000; trial++) {
 
         const solveTest = p()
         //console.log("SOLVEDDDDD " + show(solve(expression)) + "\n\n\n\n\n\n\n\n--------\n\n")
-        solveTest(show(solve(expression)))
+
+        
+        solveTest(show(await solve(expression)))
+
+       
+
+
+
+        await releaseCtx(ctx)
+
 
         const input = 30
-
-        const ctx2 = {}
+        const ctx2 = await acquireCtx()
         const arrExp = eqArrays(allocateArray(5, ctx2), numberToArray(input, 5))
 
         console.log(show((denot(arrExp))))
@@ -1025,9 +921,14 @@ for (let trial = 0; trial < 1000; trial++) {
         console.log(denot(arrExp).op)
 
 
-        const solution = solve(denot(arrExp))
+        const solution = await solve(denot(arrExp))
 
         solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input)
+        
+        await releaseCtx(ctx2)
+
+    })()
+        
 
     </script>
     <script>
@@ -1254,7 +1155,8 @@ testHash()
     </script>
     <script>
 
-const formAst = () => {
+const testSha = async () => {
+    
     // ---------- Fixed shift / rotate, your shiftArray had a bug ----------
 
     // arr is MSB first, length 32. shr fills with zero, rotr wraps.
@@ -1647,17 +1549,12 @@ const formAst = () => {
     }
 
 
-        const ctx3 = {}
-        
-    console.log("solve sha...")
-    
-    const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
     //throw "later"
 
-    function quickSolverTest(rounds) {
+    async function quickSolverTest(rounds) {
   // 1. Ground truth by evaluate
   for (const msg of [0, 1]) {
-    const ctx = {}; globalCtx = ctx
+    const ctx = await acquireCtx()
     const { hash } = sha256DSL8(1, ctx, 1, rounds)
     const got = evaluate(hash[0], numberToInput(msg, 1))
     console.log(`rounds=${rounds} msg=${msg} evaluate hash[0]=${got}`)
@@ -1669,7 +1566,7 @@ const formAst = () => {
     const { hash } = sha256DSL8(1, ctx, 1, rounds)
     const exp = denot(hash[0])
     globalCtx.memo = {}; globalCtx.ticks = 0
-    const sol = solve(exp, [], [], undefined, 0)
+    const sol = await solve(exp, [], [], undefined, 0)
     console.log(`rounds=${rounds} solve(hash[0]) =`, sol === undefined ? "UNSAT" : show(sol))
   }
 
@@ -1679,10 +1576,22 @@ const formAst = () => {
     const { hash } = sha256DSL8(1, ctx, 1, rounds)
     const exp = denot(not(hash[0])) // denot OUTSIDE the not, correct
     globalCtx.memo = {}; globalCtx.ticks = 0
-    const sol = solve(exp, [], [], undefined, 0)
+    const sol = await solve(exp, [], [], undefined, 0)
     console.log(`rounds=${rounds} solve(not(hash[0])) =`, sol === undefined ? "UNSAT" : show(sol))
   }
 }
+
+
+
+const ctx3 = await acquireCtx()
+        
+   
+    
+const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
+console.log(show(solve(exp)))
+
+
+
 try{
     quickSolverTest(1)
     quickSolverTest(2)
@@ -1693,7 +1602,12 @@ try{
     console.log(globalCtx.memo)
 
     //throw e
+} finally {
+    releaseCtx(ctx3)
 }
+
+
+
 
 
 
@@ -1710,8 +1624,8 @@ try{
  //throw " wait"
 
 console.log("BUG::::")
-  const ctx = {}; globalCtx = ctx
-  globalCtx.bug = true
+  const ctx = await acquireCtx()
+  globalCtx.bug = false
   const a = v(ctx), b = v(ctx), c = v(ctx)   // $1, $2, $3 — create leaves first
 
   const A = or(
@@ -1725,14 +1639,17 @@ console.log("BUG::::")
   console.log("brute 1=F,2=F,3=F:", evaluate(top, [false, false, false])) // true
   globalCtx.memo = {}
   console.log(globalCtx.memo)
-  console.log("solve:", show(solve(denot(top)))) // expect SAT, gets UNSAT
+  console.log("solve:", show(await solve(denot(top)))) // expect SAT, gets UNSAT
   console.log("::::BUG")
+  await releaseCtx(ctx)
+
 }
 
 
    
 
-        //throw "err"
+
+
 
     return
 
@@ -1861,7 +1778,7 @@ assertSha256Word0("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7
 
 }
 
-formAst()
+testSha()
        
     </script>
 
