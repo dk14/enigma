@@ -2,7 +2,9 @@ This repo contains Enigma webapp demonstrating enumeration of all possible termi
 
 > The research is presented as HTML for demo purposes (it also acts as a notebook). HTML will be split into typescript files, and a documented library will be published, akin to how it was done with [mg-peers](https://mg-peers.doomsdayexplorer.online/docs/front). 
 
-Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete (proven in chats - since trivial proof: turing machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express turing interpreter using that bound ).
+Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete 
+
+> proven in chats - since trivial proof: turing machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express turing interpreter using that bound.
 
 Static termination check: DAG means terminating program.
 
