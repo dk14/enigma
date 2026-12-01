@@ -558,7 +558,7 @@
         }
 
         const solve = async (exp) => {
-            return await solveG(exp, [], [], undefined, 0).next().value?.result
+            return (await solveG(exp, [], [], undefined, 0).next()).value?.result
         }
         
 
@@ -896,13 +896,20 @@
 
         const solveTest = p()
         //console.log("SOLVEDDDDD " + show(solve(expression)) + "\n\n\n\n\n\n\n\n--------\n\n")
+
+        
         solveTest(show(await solve(expression)))
 
-        const input = 30
+       
+
+
 
         await releaseCtx(ctx)
 
-        
+        throw "bye1"
+
+
+        const input = 30
         const ctx2 = await acquireCtx()
         const arrExp = eqArrays(allocateArray(5, ctx2), numberToArray(input, 5))
 
@@ -919,13 +926,14 @@
 
         solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input)
         
-        releaseCtx(ctx2)
+        await releaseCtx(ctx2)
 
     })()
         
 
     </script>
     <script>
+        throw "bye2"
         // ---------- bit helpers ----------
 // bit = true = 1, false = 0, MSB first
 
@@ -1148,8 +1156,10 @@ testHash()
 
     </script>
     <script>
+        throw "bye3"
 
 const testSha = async () => {
+    
     // ---------- Fixed shift / rotate, your shiftArray had a bug ----------
 
     // arr is MSB first, length 32. shr fills with zero, rotr wraps.
