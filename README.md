@@ -19,7 +19,11 @@ Simplicity control (to be improved): from simplest to most complex programs, thu
 >>
 >>> Not truly mathematically proven yet, but preliminarily - we found total order with chat-bot (I found but chat-bot did "verification"). Amount of loops and length of wire should only leave up to ~6000 equivalences (does not grow with amount of loops, size of program etc), which chat-bot called motifs (borrowing from bio). Clustering programs by "amount of loops and length of wire to connect them" gives clusters guaranteed to be less than 6000 (so order of search within cluster is arbitrary; note - same holds for turing and lambda-calculus). The clusters themselves are ordered totally, no way around that order - no other more optimal order can be introduced than this family of orders. Making it secure - no shortcuts.
 --------
+General applications:
+- Enigma is algorithm that can generate truly novel algorithms, unlike conventional AI. It can create something completely unpredictable.
 
+
+--------
 Security applications:
 - this, in theory, is attack on one-time pad. **Shannon's fundamental assumption of uniformity is rejected**:
    - output, that is easiest to compute with "no-input" program that is easiest to find, has higher probability of appearance
