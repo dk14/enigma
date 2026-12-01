@@ -2,7 +2,7 @@ This repo contains Enigma webapp demonstrating enumeration of all possible termi
 
 > The research is presented as HTML for demo purposes (it also acts as a notebook). HTML will be split into typescript files, and a documented library will be published, akin to how it was done with [mg-peers](https://mg-peers.doomsdayexplorer.online/docs/front). 
 
-Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete.
+Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete (proven in chats - since trivial proof: turing machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express turing interpreter using that bound ).
 
 Static termination check: DAG means terminating program.
 
@@ -14,7 +14,8 @@ Simplicity control (to be improved): from simplest to most complex programs, thu
 >> This way it would model high-level reasoning of humans, start with programs that are physically and logically/operationally easier for human programmer or mathematician to write out of most fundamental operations.
 >> 
 >> Length of the program does not imply its simplicity directly. Length of canonical (most expressive program) as measured in amount of Enigma-variables it employs is first, but not the only metric to order programs fundamentally. Total order has to account for a minimal and complete set of metrics in order to derive true measure of program's complexity. *If such order turns out to be not unique - we will also have to show that there is a canonical "compact" equivalence between orders, to prove that performance of Enigma is not affected by a choice of ordering.*
-
+>>
+>>> Not truly mathematically proven yet, but preliminarily - we found total order with chat-bot (I found but chat-bot did "verification"). Amount of loops and length of wire should only leave up to ~6000 equivalences (does not grow with amount of loops, size of program etc), which chat-bot called motifs (borrowing from bio). Clustering programs by "amount of loops and length of wire to connect them" gives clusters guaranteed to be less than 6000 (so order of search within cluster is arbitrary; note - same holds for turing and lambda-calculus). The clusters themselves are ordered totally, no way around that order - no other more optimal order can be introduced than this family of orders. Making it secure - no shortcuts.
 --------
 
 Security applications:
