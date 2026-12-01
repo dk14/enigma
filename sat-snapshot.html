@@ -550,7 +550,7 @@
         const limit = 10000
 
         const anyContradicts = (list, pos, neg) => {
-            for (x of res) {
+            for (let x of res) {
                 if (contradicts(x, tryOuterAndPositive, tryOuterAndNegative)) return false
                 if (isGenVal(x)) addPos(tryOuterAndPositive, x) 
                 else if (isGenNotVal(x)) addNeg(tryOuterAndNegative, x)
@@ -656,7 +656,7 @@
                 const extra = exp.data().filter(x => isSomeVal(x))
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
-                for (x of exp.data()) {
+                for (let x of exp.data()) {
                   if (contradicts(x, posPrefix, negPrefix)) return finish(undefined)
                   if (isGenVal(x)) addPos(posPrefix, x)
                   else if (isGenNotVal(x)) addNeg(negPrefix, x)
@@ -682,8 +682,8 @@
                     
                     for (let x of toSolve) {
 
-                        const nextGen = async function* (acc) {
-                            const res = solveG(x, [...acc.pos], [...acc.neg], positions[i], nesting + 1)
+                        const nextGen = async function* (acc, ii) {
+                            const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
                             
                             if (globalCtx.bug) console.log("hello") 
                            
@@ -702,7 +702,7 @@
 
                         
                         //todo: return final result as iterator make js flattener
-                        accF = flatMap(accF, nextGen)
+                        accF = flatMap(accF, x => nextGen(x, i))
 
                         //accF = accF.map(x => [...nextGen(x)]).flat()
                 
