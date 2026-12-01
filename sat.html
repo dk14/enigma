@@ -547,7 +547,7 @@
 
         const contradicts = (exp, pos, neg) => (isGenNotVal(exp) && pos.includes(getid(exp))) || (isGenVal(exp) && neg.includes(getid(exp)))
 
-        const limit = 10000
+        const limit = 1000000
 
         const anyContradicts = (list, pos, neg) => {
             for (let x of res) {
@@ -579,6 +579,7 @@
 
         }
 
+        //todo: fix memoization for genvars
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
             if (!globalCtx.ticks) globalCtx.ticks = 0
             
@@ -1551,35 +1552,34 @@ const testSha = async () => {
 
     //throw "later"
 
-    async function quickSolverTest(rounds) {
-  // 1. Ground truth by evaluate
-  for (const msg of [0, 1]) {
-    const ctx = await acquireCtx()
-    const { hash } = sha256DSL8(1, ctx, 1, rounds)
-    const got = evaluate(hash[0], numberToInput(msg, 1))
-    console.log(`rounds=${rounds} msg=${msg} evaluate hash[0]=${got}`)
-  }
+    async function quickSolverTest(rounds, ctx) {
+        // 1. Ground truth by evaluate
+        for (const msg of [0, 1]) {
+            const { hash } = sha256DSL8(1, ctx, 1, rounds)
+            const got = evaluate(hash[0], numberToInput(msg, 1))
+            console.log(`rounds=${rounds} msg=${msg} evaluate hash[0]=${got}`)
+        }
 
-  // 2. Solver: hash[0] should be SAT iff some msg gave true above
-  {
-    const ctx = {}; globalCtx = ctx
-    const { hash } = sha256DSL8(1, ctx, 1, rounds)
-    const exp = denot(hash[0])
-    globalCtx.memo = {}; globalCtx.ticks = 0
-    const sol = await solve(exp, [], [], undefined, 0)
-    console.log(`rounds=${rounds} solve(hash[0]) =`, sol === undefined ? "UNSAT" : show(sol))
-  }
+        // 2. Solver: hash[0] should be SAT iff some msg gave true above
+        {
 
-  // 3. Solver: not(hash[0]) should be SAT iff some msg gave false above
-  {
-    const ctx = {}; globalCtx = ctx
-    const { hash } = sha256DSL8(1, ctx, 1, rounds)
-    const exp = denot(not(hash[0])) // denot OUTSIDE the not, correct
-    globalCtx.memo = {}; globalCtx.ticks = 0
-    const sol = await solve(exp, [], [], undefined, 0)
-    console.log(`rounds=${rounds} solve(not(hash[0])) =`, sol === undefined ? "UNSAT" : show(sol))
-  }
-}
+            const { hash } = sha256DSL8(1, ctx, 1, rounds)
+            const exp = denot(hash[0])
+            globalCtx.memo = {}; globalCtx.ticks = 0
+            const sol = await solve(exp, [], [], undefined, 0)
+            console.log(`rounds=${rounds} solve(hash[0]) =`, sol === undefined ? "UNSAT" : show(sol))
+        }
+
+        // 3. Solver: not(hash[0]) should be SAT iff some msg gave false above
+        {
+            const ctx = {}; globalCtx = ctx
+            const { hash } = sha256DSL8(1, ctx, 1, rounds)
+            const exp = denot(not(hash[0])) // denot OUTSIDE the not, correct
+            globalCtx.memo = {}; globalCtx.ticks = 0
+            const sol = await solve(exp, [], [], undefined, 0)
+            console.log(`rounds=${rounds} solve(not(hash[0])) =`, sol === undefined ? "UNSAT" : show(sol))
+        }
+    }
 
 
 
@@ -1587,15 +1587,17 @@ const ctx3 = await acquireCtx()
         
    
     
-const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
-console.log(show(solve(exp)))
 
 
 
-try{
-    quickSolverTest(1)
-    quickSolverTest(2)
-    console.log(solve(exp))
+
+try {
+    //await quickSolverTest(1, ctx3)
+    //await quickSolverTest(2, ctx3)
+
+    const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
+    console.log(show(solve(exp)))
+    console.log("result = " + await solve(exp))
 
 } catch (e) {
     console.error(e)
@@ -1603,21 +1605,15 @@ try{
 
     //throw e
 } finally {
-    releaseCtx(ctx3)
+    await releaseCtx(ctx3)
 }
-
-
-
-
-
-
 
 //THE BUG REPRODUCTION:
 {
 
    
 
-    console.log("evaluated = " + evaluate(exp, numberToInput(2, 4)))
+    //console.log("evaluated = " + evaluate(exp, numberToInput(2, 4)))
 
 
 
@@ -1641,6 +1637,7 @@ console.log("BUG::::")
   console.log(globalCtx.memo)
   console.log("solve:", show(await solve(denot(top)))) // expect SAT, gets UNSAT
   console.log("::::BUG")
+
   await releaseCtx(ctx)
 
 }
