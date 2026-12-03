@@ -319,10 +319,18 @@
 
          const tick = () => Promise.resolve();
 
-        const flatMap = (async function*(g1, g2) {
+        const flatMap = (async function*(g1, g2, handler = () => {}) {
+            let count = 0
             for await (const v of g1) {
                 await tick();
-                yield* await g2(v);
+                for await (const out of (await g2(v))) {
+                    count++
+                    yield out
+                }
+            }
+
+            if (count === 0) {
+                handler()
             }
         })
 
@@ -706,13 +714,7 @@
                             //if (count === 0) throw i                          
                         }
 
-                        
-                        //todo: return final result as iterator make js flattener
-                        accF = flatMap(accF, nextGen)
-
-                        //accF = accF.map(x => [...nextGen(x)]).flat()
-                
-                        //if (accF.length === 0) return i
+                        accF = flatMap(accF, nextGen, () => {throw ii})
                         
                         i++
                     } 
@@ -751,11 +753,13 @@
                         }
 
                     } catch (e) {
-                        if (typeof e === 'number') { //todo throw it in flatMap
-                            if (globalCtx.bug) console.log("fail " + result + " at " + positions)
-                            if (!incrementAtPosition(result)) break;
-
+                        if (typeof e === 'number') {
+                            if (globalCtx.bug) console.log("fail " + e + " at " + positions)
+                            if (!incrementAtPosition(e)) break;
+                            
+                            continue
                         }
+                        throw e
 
                     }
 
