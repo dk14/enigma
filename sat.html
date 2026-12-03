@@ -656,17 +656,22 @@
                 const extra = exp.data().filter(x => isSomeVal(x))
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
-                for (let x of exp.data()) {
-                  if (contradicts(x, posPrefix, negPrefix)) return finish(undefined)
-                  if (isGenVal(x)) addPos(posPrefix, x)
-                  else if (isGenNotVal(x)) addNeg(negPrefix, x)
+
+                if (!globalCtx.disabelGenVal) {
+                    for (let x of exp.data()) {
+                        if (contradicts(x, posPrefix, negPrefix)) return finish(undefined)
+                        if (isGenVal(x)) addPos(posPrefix, x)
+                        else if (isGenNotVal(x)) addNeg(negPrefix, x)
+                    }
+
                 }
+                
 
                 const positions = toSolve.map(_ => 1)
 
                 const limits = toSolve.map(exp => exp.data().length)
 
-                const solveVariations = async () => {
+                const solveVariations = () => {
 
                     const accFinit = { 
                         result: [],
@@ -712,15 +717,9 @@
                         i++
                     } 
 
-                    const values = []
-
-                    for await (let v of accF) {
-                        values.push(v)
-                    }
-
                     //log(accF.length)
 
-                    return values
+                    return accF
 
                 }
 
@@ -741,34 +740,37 @@
                 
                 while(true) {
                     attempts++
-                    const result = await solveVariations()
+                    
+                    let count = 0
 
-                    if (typeof result === 'number') {
-                        if (globalCtx.bug) console.log("fail " + result + " at " + positions)
-                        if (!incrementAtPosition(result)) break;
-                    } else {
-
-                        let count = 0
-
-                        for (let res of result) {
+                    try {
+                        for await (let res of solveVariations()) {
                             count++
                             const resexp = and(...[...extra, ...res.result])
                             yield finish(resexp, [...res.pos], [...res.neg], count) 
                         }
 
+                    } catch (e) {
+                        if (typeof e === 'number') { //todo throw it in flatMap
+                            if (globalCtx.bug) console.log("fail " + result + " at " + positions)
+                            if (!incrementAtPosition(result)) break;
 
-                        if(!incrementAtPosition(positions.length - 1)) {
-                           
-                            if(count === 0) {
-                                finish(undefined)
-                                finishall()
-                                return
-                            } else {
-                                finishall()
-                                return
-                            }
-                        } 
+                        }
+
                     }
+
+                    if(!incrementAtPosition(positions.length - 1)) {
+                        
+                        if(count === 0) {
+                            finish(undefined)
+                            finishall()
+                            return
+                        } else {
+                            finishall()
+                            return
+                        }
+                    } 
+                    
 
                 }      
             }
