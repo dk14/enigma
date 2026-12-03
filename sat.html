@@ -714,7 +714,8 @@
                             //if (count === 0) throw i                          
                         }
 
-                        accF = flatMap(accF, nextGen, () => {throw ii})
+                        accF = flatMap(accF, nextGen)
+                        //accF = flatMap(accF, nextGen, () => {throw ii})
                         
                         i++
                     } 
