@@ -579,7 +579,6 @@
 
         }
 
-        //todo: fix memoization for genvars
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
             if (!globalCtx.ticks) globalCtx.ticks = 0
             
@@ -607,7 +606,7 @@
 
             startMemoize(exp, snapPos, snapNeg)
             
-            const finish = (r, pos, neg, count) => {
+            const finish = (r, pos, neg) => {
                 if (!r) {
                     memoize(exp, snapPos, snapNeg, k, undefined)
                     return undefined
@@ -617,7 +616,7 @@
                     result: r,
                     pos,
                     neg,
-                    count
+                    count: show(r)
                 }
                 memoize(exp, snapPos, snapNeg, k, res)
 
@@ -1597,6 +1596,7 @@ try {
 
     const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
     console.log(show(solve(exp)))
+    console.log(ctx3.memo)
     console.log("result = " + await solve(exp))
 
 } catch (e) {
