@@ -569,9 +569,15 @@
             return (await solveG(exp, [], [], undefined, 0).next()).value?.result
         }
         
+        const progress = p()
 
-        const progressTicks = (posPrefix, negPrefix, k, nesting, extra) => {
+        const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
             globalCtx.ticks++
+
+            if (globalCtx.ticks % 100 === 0) {
+                progress(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`)
+                await new Promise(r => setTimeout(r, 0))
+            }
 
             if (globalCtx.ticks > limit) {
                 console.log("\n\n\nk = " + k)
@@ -587,10 +593,14 @@
 
         }
 
+
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
+
+
+
             if (!globalCtx.ticks) globalCtx.ticks = 0
             
-            progressTicks(posPrefix, negPrefix, k, nesting)
+            await progressTicks(posPrefix, negPrefix, k, nesting)
             //if (globalCtx.memo && globalCtx.memo.length > 1000) globalCtx.memo = {}
 
             
