@@ -2042,14 +2042,22 @@ async function submitBlock(node, blockHex) {
 <code>
     last big bug
     
-    const ctx = await acquireCtx(); globalCtx = ctx;
-const m = v(ctx);
-const O = one(m);   // or(m, not(m))  = True
-const Z = zero(m);  // and(m, not(m)) = False
-const F = and(O, Z); // False
-
-const expr = xor(xor(m, Z), F);  // = xor(xor(m, False), False) = m
-    </code>
+    todo: add to tests
+    
+    {
+  const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
+  const m = v(ctx);
+  const O = one(m), Z = zero(m);
+  const F = and(O, Z);
+  const expr = xor(xor(m, Z), F);
+  console.log("brute m=F:", evaluate(expr, [false])); // false
+  console.log("brute m=T:", evaluate(expr, [true]));  // true
+  console.log("solve(not(expr)):", await solve(denot(not(expr)))); // should be SAT, is UNSAT
+  console.log("solve(expr):", await solve(denot(expr))); // SAT
+  await releaseCtx(ctx);
+}
+    
+        </code>
 </body>
 
 
