@@ -2038,6 +2038,18 @@ async function submitBlock(node, blockHex) {
 // const node = await startLightNode('testnet');
 // await submitBlock(node, 'your testnet block hex');
 </code>
+
+<code>
+    last big bug
+    
+    const ctx = await acquireCtx(); globalCtx = ctx;
+const m = v(ctx);
+const O = one(m);   // or(m, not(m))  = True
+const Z = zero(m);  // and(m, not(m)) = False
+const F = and(O, Z); // False
+
+const expr = xor(xor(m, Z), F);  // = xor(xor(m, False), False) = m
+    </code>
 </body>
 
 
