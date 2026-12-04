@@ -593,7 +593,8 @@
 
         }
 
-
+//issues: toSolve not dedupped (EXP EXP blow), no finishall for genvar shortcuts (under-memoization), false negative unsat for sha8, optimizing odometer blows runtime - memoization poisoning somewhere 
+//todo: add cartesian width and rank metrics (and cor-hash for decorrelation, and some var ise stats for extra order) to dsl constructors, order odometer with those
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
 
 
