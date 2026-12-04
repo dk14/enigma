@@ -2056,6 +2056,12 @@ async function submitBlock(node, blockHex) {
   console.log("solve(expr):", await solve(denot(expr))); // SAT
   await releaseCtx(ctx);
 }
+
+one problem is here:
+
+if (result === undefined) {
+  globalCtx.memo[key] = UNDEF;   // <-- unconditional overwrite
+}
     
         </code>
 </body>
