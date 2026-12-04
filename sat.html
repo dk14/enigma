@@ -677,6 +677,8 @@
             if (exp.op === 'and') {
 
                 const extra = exp.data().filter(x => isSomeVal(x))
+                
+                //todo: dedup and sort (using orders); sort is probably in opposite direction: test on sums
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
 
@@ -740,7 +742,8 @@
                     return accF
 
                 }
-
+                
+                //todo write recode for orders within OR, positions[recode(ii, ...)]
                 const incrementAtPosition = (pos) => { //todo custom reorderers for decorrelated order
                     if (positions.length === 0) return false
                     let j = pos
@@ -760,7 +763,7 @@
                 while(true) {
                     attempts++
                     
-                    let count = 0
+                    let count = 0 // todo: move outside of loop, fixes last big bug
 
                     try {
                         for await (let res of solveVariations()) {
