@@ -684,7 +684,11 @@
 
                 if (!globalCtx.disabelGenVal) {
                     for (let x of exp.data()) {
-                        if (contradicts(x, posPrefix, negPrefix)) return finish(undefined) //todo: finishall
+                        if (contradicts(x, posPrefix, negPrefix)) {
+                            finish(undefined)
+                            finishall()
+                            return
+                        }
                         if (isGenVal(x)) addPos(posPrefix, x)
                         else if (isGenNotVal(x)) addNeg(negPrefix, x)
                     }
@@ -2064,7 +2068,11 @@ async function submitBlock(node, blockHex) {
   await releaseCtx(ctx);
 }
 
+one problem is here:
 
+if (result === undefined) {
+  globalCtx.memo[key] = UNDEF;   // <-- unconditional overwrite
+}
     
         </code>
 </body>
