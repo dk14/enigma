@@ -196,6 +196,7 @@
             if (stored === UNDEF || stored.done) {
                 globalCtx.hits++
 
+                // todo: dead-code in recover, genvar context is ignored
                 return { hit: true, value: recoverGenPrefix(stored, posPrefix, negPrefix) === UNDEF ? undefined : stored };
             } else {
                 return { hit: false };
