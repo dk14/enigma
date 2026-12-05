@@ -760,10 +760,12 @@
 
                 let attempts = 0
                 
+                let count = 0
+                
                 while(true) {
                     attempts++
                     
-                    let count = 0 // todo: move outside of loop, fixes last big bug
+                     
 
                     try {
                         for await (let res of solveVariations()) {
@@ -2062,11 +2064,7 @@ async function submitBlock(node, blockHex) {
   await releaseCtx(ctx);
 }
 
-one problem is here:
 
-if (result === undefined) {
-  globalCtx.memo[key] = UNDEF;   // <-- unconditional overwrite
-}
     
         </code>
 </body>
