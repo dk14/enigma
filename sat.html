@@ -684,7 +684,7 @@
 
                 if (!globalCtx.disabelGenVal) {
                     for (let x of exp.data()) {
-                        if (contradicts(x, posPrefix, negPrefix)) return finish(undefined)
+                        if (contradicts(x, posPrefix, negPrefix)) return finish(undefined) //todo: finishall
                         if (isGenVal(x)) addPos(posPrefix, x)
                         else if (isGenNotVal(x)) addNeg(negPrefix, x)
                     }
