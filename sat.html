@@ -43,7 +43,10 @@
             ctx.leafs.add(ctx.counter)
             return ctx.counter
         }
-
+        
+        //todo accumulate rank, tentative contradictions (and prune static ones), wideness, xhash
+        //todo sort AND in reverse order (asking for contradiction), OR in forward order (avoiding contradictions)
+        // contradictions will be re-adjusted in lazy denot, so sort goes there
         const and = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
