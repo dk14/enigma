@@ -46,14 +46,31 @@
         
         //todo accumulate rank, tentative contradictions (and prune static ones), wideness, xhash
         //todo sort AND in reverse order (asking for contradiction), OR in forward order (avoiding contradictions)
-        // contradictions will be re-adjusted in lazy denot, so sort goes there
+        //todo use them to match prefixes losely in memoization
+
+
+        const risk = x => (x.pos ?? new Set()).intersection(x.neg ?? new Set()).size
+
+        const seed = 0
+
+        const order = (a, b) => 
+            (a.rank !== b.rank) ? (a.rank - b.rank) : (
+                (risk(a) !== risk(b)) ? (risk(a) - risk(b)) : (
+                    (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (
+                        a.xhash - b.xhash)))
+
         const and = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
             return {
                 op: 'and',
-                data: () => arr,
-                id: globalCtx.counter
+                data: () => arr.sort((a, b) => order(b, a)),
+                id: globalCtx.counter,
+                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
+                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
+                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
+                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                xhash: arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
             }
         }
 
@@ -62,8 +79,13 @@
             globalCtx.counter++
             return {
                 op: 'or',
-                data:() => arr,
-                id: globalCtx.counter
+                data:() => arr.sort(order),
+                id: globalCtx.counter,
+                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
+                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
+                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
+                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                xhash: arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
             }
         }
 
@@ -73,9 +95,16 @@
             return {
                 op: 'not',
                 exp: () => exp,
-                id: globalCtx.counter
+                id: globalCtx.counter,
+                rank: (exp.rank ?? 0) + 1,
+                maxwideness: exp.maxwideness ?? 0,
+                pos: exp.neg,
+                neg: exp.pos,
+                xhash: exp.xhash ^ seed
             }
         }
+
+
 
     </script>
     <script>
@@ -561,7 +590,7 @@
 
         const contradicts = (exp, pos, neg) => (isGenNotVal(exp) && pos.includes(getid(exp))) || (isGenVal(exp) && neg.includes(getid(exp)))
 
-        const limit = 1000000
+        const limit = 10000000
 
         const anyContradicts = (list, pos, neg) => {
             for (let x of res) {
@@ -599,8 +628,7 @@
 
         }
 
-//issues: toSolve not dedupped (EXP EXP blow), no finishall for genvar shortcuts (under-memoization), false negative unsat for sha8, optimizing odometer blows runtime - memoization poisoning somewhere 
-//todo: add cartesian width and rank metrics (and cor-hash for decorrelation, and some var ise stats for extra order) to dsl constructors, order odometer with those
+//issues: toSolve not dedupped (EXP EXP blow), 
 //poly-k todo: recoverGenVar is dead code, no memoization for genvar effectively
 // if (k==underined, aka root or): should pass s.result, should propagate s.pos and s.neg
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
@@ -813,7 +841,7 @@
                 if (k === undefined) {
                     const solved = solveG(syntheticAnd(exp), [...posPrefix], [...negPrefix], k, nesting + 1)
                     for await (s of solved) {
-                        yield finish(s, [...posPrefix], [...negPrefix])
+                        yield finish(s.result, [...s.pos], [...s.neg])
                     }
                     finishall()
                     return
@@ -1618,41 +1646,9 @@ const testSha = async () => {
 
 
 
-const ctx3 = await acquireCtx()
-        
-   
-    
-
-
-
-
-try {
-    //await quickSolverTest(1, ctx3)
-    //await quickSolverTest(2, ctx3)
-
-    const exp = denot(not(sha256DSL8(1, ctx3).hash[0]))
-    console.log(show(solve(exp)))
-    console.log(ctx3.memo)
-    console.log("result = " + await solve(exp))
-
-} catch (e) {
-    console.error(e)
-    console.log(globalCtx.memo)
-
-    //throw e
-} finally {
-    await releaseCtx(ctx3)
-}
 
 //THE BUG REPRODUCTION:
 {
-
-   
-
-    //console.log("evaluated = " + evaluate(exp, numberToInput(2, 4)))
-
-
-
  //throw " wait"
 
 console.log("BUG::::")
@@ -1677,6 +1673,55 @@ console.log("BUG::::")
   await releaseCtx(ctx)
 
 }
+
+{
+      console.log("::::BUG2")
+  const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
+  const m = v(ctx);
+  const O = one(m), Z = zero(m);
+  const F = and(O, Z);
+  const expr = xor(xor(m, Z), F);
+  console.log("brute m=F:", evaluate(expr, [false])); // false
+  console.log("brute m=T:", evaluate(expr, [true]));  // true
+  console.log("solve(not(expr)):", show(await solve(denot(not(expr))))); // should be SAT, is UNSAT
+  console.log("solve(expr):",show((await solve(denot(expr))))); // SAT
+  await releaseCtx(ctx);
+        console.log("::::BUG2")
+}
+
+
+
+
+const ctx3 = await acquireCtx()
+        
+   
+    
+
+
+
+
+try {
+    //await quickSolverTest(1, ctx3)
+    //await quickSolverTest(2, ctx3)
+
+    console.log("Solving sha...")
+
+    const exp = denot(not(sha256DSL8(1, ctx3, 1, 8).hash[0]))
+    
+    console.log(await solve(exp))
+
+    //todo minor bug with result of solve being an object sometimes
+    console.log(ctx3.memo)
+
+} catch (e) {
+    console.error(e)
+    console.log(globalCtx.memo)
+
+    //throw e
+} finally {
+    await releaseCtx(ctx3)
+}
+
 
 
    
@@ -2059,18 +2104,7 @@ async function submitBlock(node, blockHex) {
     
     todo: add to tests
     
-    {
-  const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
-  const m = v(ctx);
-  const O = one(m), Z = zero(m);
-  const F = and(O, Z);
-  const expr = xor(xor(m, Z), F);
-  console.log("brute m=F:", evaluate(expr, [false])); // false
-  console.log("brute m=T:", evaluate(expr, [true]));  // true
-  console.log("solve(not(expr)):", await solve(denot(not(expr)))); // should be SAT, is UNSAT
-  console.log("solve(expr):", await solve(denot(expr))); // SAT
-  await releaseCtx(ctx);
-}
+    
 
 one problem is here:
 
