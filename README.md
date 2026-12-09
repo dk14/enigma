@@ -92,5 +92,5 @@ If we consider physical limitations on human thinking and computation together w
 >> 
 >> It is WIP and we encourage to take current results as inspiration for future work. White-hat aspect of Doomsday Explorer Protocol additionally gives ethical assurances for experienced security researchers, since the protocol is compatible with Enigma - Enigma is NOT a doomsday device, ignorance is. Even in current PoC state, Enigma can output quite big numbers - so it is ready to integrate to the protocol if/when the project receives proper competent public attention and lifts off.
 >>
-> `sat.html` and `dlp.html` contain initial drafts for fast SAT and DLP solvers - e.g. for PoW-mining and direct inversion of public keys. **Legal note: it is only allowed to use sha-solvers for mining or pre-image attack on known random hash (not on secret), same for DLP: either known public or "bounty wallets" (declared by users) in upcoming Explorer Network.**
+> `sat.html` and `dlp.html` contain initial drafts for fast SAT and DLP solvers - e.g. for PoW-mining and direct inversion of public keys. **Legal note: it is only allowed to use sha-solvers for mining or pre-image attack on known random hash (not on secret pre-image), same for DLP: either known public "secret" or "bounty wallets" (declared by users) in upcoming Explorer Network.**
 
