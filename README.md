@@ -18,9 +18,11 @@ Simplicity control (to be improved): from simplest to most complex programs, thu
 >> Length of the program does not imply its simplicity directly. Length of canonical (most expressive program) as measured in amount of Enigma-variables it employs is first, but not the only metric to order programs fundamentally. Total order has to account for a minimal and complete set of metrics in order to derive true measure of program's complexity. *If such order turns out to be not unique - we will also have to show that there is a canonical "compact" equivalence between orders, to prove that performance of Enigma is not affected by a choice of ordering.*
 >>
 >>> Not truly mathematically proven yet, but preliminarily - we found total order with chat-bot (I found but chat-bot did "verification"). Amount of loops and length of wire should only leave up to ~6000 equivalences (does not grow with amount of loops, size of program etc), which chat-bot called motifs (borrowing from bio). Clustering programs by "amount of loops and length of wire to connect them" gives clusters guaranteed to be less than 6000 (so order of search within cluster is arbitrary; note - same holds for turing and lambda-calculus). The clusters themselves are ordered totally, no way around that order - no other more optimal order can be introduced than this family of orders. Making it secure - no shortcuts.
+>>> ** Imolementing and running total order for Enigma requires SAT-solver (see below) is in legal grey area: Enigma is already guaranteed to find any TRNG as "precise replica model", and reproduce its output; total order would guarantee to find it fast and break even "one-time pad" security.
 --------
 General applications:
 - Enigma is algorithm that can generate truly novel algorithms, unlike conventional AI. It can create something completely unpredictable.
+- Can be used to find procedural generators for novel virtual worlds, approximations of real-world, eg in gaming.
 
 
 --------
