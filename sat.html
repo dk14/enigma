@@ -951,7 +951,7 @@
     <script>
     (async () => {
         const greeting = p()
-        greeting("lazy-DAG-DNF SAT solver")
+        greeting("lazy-DAG-DNF SAT solver", "pink")
 
 
         const solveTest = p()
@@ -971,7 +971,7 @@
 
         const solution = await solve(denot(arrExp))
 
-        solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input)
+        solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input, "grey")
         
         await releaseCtx(ctx2)
 
@@ -1688,7 +1688,11 @@ const testSha = async () => {
 
         console.log("Solving sha...")
 
-        const exp = denot(not(sha256DSL8(2, ctx3, 1, 2).hash[5]))
+        const rounds = 2
+
+        const bits = 2
+
+        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
         
         globalCtx.disabelGenVal = false
         const res = await solve(exp)
@@ -1697,12 +1701,14 @@ const testSha = async () => {
         //todo minor bug with result of solve being an object sometimes
         console.log(ctx3.memo)
 
+        const greet = `sha8 solve: ${rounds} rounds, ${bits} bits\n`
+
         if (res === undefined) {
             console.log("UNSAT!")
             let found = false
             for (let num = 0; num<=255; num++) {
                 if(evaluate(exp, numberToInput(num))) {
-                    shaout(`solver UNSAT, but SAT input found: ${num}`, "yellow")
+                    shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "yellow")
                     found = true
                     break
                 }
@@ -1711,7 +1717,7 @@ const testSha = async () => {
             if (!found) shaout(`UNSAT!`, "yellow")
 
         } else {
-            shaout(`solution found: ${solutionToNum(res)}; evaluate is ${evaluate(exp, numberToInput(solutionToNum(res)))}`, "yellow")
+            shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${evaluate(exp, numberToInput(solutionToNum(res)))}`, "yellow")
         }
         
 
