@@ -710,6 +710,7 @@
             if (exp.op === 'not') {
                 if (exp.exp().op) throw "needs denot!"
                 if (posPrefix.some(x => x === exp.exp())) return finish(undefined)
+                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
