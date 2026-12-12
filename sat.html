@@ -110,11 +110,11 @@
     <script>
         // High-level DSL for algorithms
 
-        const one = (templateVar = 1) => {
+        const one = (templateVar = 9999) => {
             return or(templateVar, not(templateVar))
         }
 
-        const zero = (templateVar = 1) => {
+        const zero = (templateVar = 9999) => {
             return and(templateVar, not(templateVar))
         }
 
@@ -139,7 +139,7 @@
         }
 
         const xorArrays = (arr1, arr2) => {
-            return arr1.map((x, i) => xor(x, arr2[i]))
+            return arr1.map((x, i) => xor(x, arr2[i]))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
         }
 
         const shiftArray = (arr, k) => {
@@ -395,8 +395,8 @@
             const result = [];
 
             for (const element of list) {
-                    const id = idFunction(element);
-                    if (!seenIds.has(id)) {
+                const id = idFunction(element);
+                if (!seenIds.has(id)) {
                     seenIds.add(id);
                     result.push(element);
                 }
@@ -601,7 +601,8 @@
         }
 
         const solve = async (exp) => {
-            return (await solveG(exp, [], [], undefined, 0).next()).value?.result
+            const res = (await solveG(exp, [], [], undefined, 0).next())
+            return res.value?.result
         }
         
         const progress = p()
@@ -763,24 +764,19 @@
                                 mergeInto(r.pos, newacc.pos)
                                 mergeInto(r.neg, newacc.neg)
                                 yield newacc
-                            }
-                            //if (count === 0) throw i                          
+                            }                      
                         }
 
                         accF = flatMap(accF, nextGen)
-                        //accF = flatMap(accF, nextGen, () => {throw ii})
                         
                         i++
                     } 
-
-                    //log(accF.length)
 
                     return accF
 
                 }
                 
-                //todo write recode for orders within OR, positions[recode(ii, ...)]
-                const incrementAtPosition = (pos) => { //todo custom reorderers for decorrelated order
+                const incrementAtPosition = (pos) => { 
                     if (positions.length === 0) return false
                     let j = pos
                     while (j >= 0) {
@@ -801,13 +797,11 @@
                 while(true) {
                     attempts++
                     
-                     
-
                     try {
                         for await (let res of solveVariations()) {
                             count++
-                            const resexp = and(...[...extra, ...res.result])
-                            yield finish(resexp, [...res.pos], [...res.neg], count) 
+                            const resexp = and(...(dedupById(compactify(and(...[...extra, ...res.result])).data(), getid)))
+                            yield finish(resexp, [...res.pos], [...res.neg], count)  //todo dedup results
                         }
 
                     } catch (e) {
@@ -945,44 +939,22 @@
     <script>
     (async () => {
         const greeting = p()
-        greeting("hello")
+        greeting("lazy-DAG-DNF SAT solver")
 
-        const ctx = await acquireCtx()
-        const a = v(ctx)
-        const b = v(ctx)
-
-        const expression = and( or(not(a), not(b)), or(a, a))
-
-        const look = p()
-        look(show(expression))
-
-        const evalTest = p()
-        evalTest(evaluate(expression, [true, true]))
 
         const solveTest = p()
-        //console.log("SOLVEDDDDD " + show(solve(expression)) + "\n\n\n\n\n\n\n\n--------\n\n")
 
-        
-        solveTest(show(await solve(expression)))
+        solveTest("solve trivial EQ ARRAYS...")
 
-       
-
-
-
-        await releaseCtx(ctx)
-
+       //await new Promise(r => setTimeout(r, 0))
 
         const input = 30
         const ctx2 = await acquireCtx()
         const arrExp = eqArrays(allocateArray(5, ctx2), numberToArray(input, 5))
 
-        console.log(show((denot(arrExp))))
-
-
-
-        console.log(show(denot(arrExp)))
-
-        console.log(denot(arrExp).op)
+        //console.log(show((denot(arrExp))))
+        //console.log(show(denot(arrExp)))
+        //console.log(denot(arrExp).op)
 
 
         const solution = await solve(denot(arrExp))
@@ -990,6 +962,8 @@
         solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input)
         
         await releaseCtx(ctx2)
+
+        //await new Promise(r => setTimeout(r, 0))
 
     })()
         
@@ -1613,246 +1587,97 @@ const testSha = async () => {
     }
 
 
-    //throw "later"
 
-    async function quickSolverTest(rounds, ctx) {
-        // 1. Ground truth by evaluate
-        for (const msg of [0, 1]) {
-            const { hash } = sha256DSL8(1, ctx, 1, rounds)
-            const got = evaluate(hash[0], numberToInput(msg, 1))
-            console.log(`rounds=${rounds} msg=${msg} evaluate hash[0]=${got}`)
-        }
+        //THE BUG REPRODUCTION (fixed):
+    {
+        //throw " wait"
 
-        // 2. Solver: hash[0] should be SAT iff some msg gave true above
-        {
+        console.log("BUG::::")
+        const ctx = await acquireCtx()
+        globalCtx.bug = false
+        const a = v(ctx), b = v(ctx), c = v(ctx)   // $1, $2, $3 — create leaves first
 
-            const { hash } = sha256DSL8(1, ctx, 1, rounds)
-            const exp = denot(hash[0])
-            globalCtx.memo = {}; globalCtx.ticks = 0
-            const sol = await solve(exp, [], [], undefined, 0)
-            console.log(`rounds=${rounds} solve(hash[0]) =`, sol === undefined ? "UNSAT" : show(sol))
-        }
+        const A = or(
+            and( or(b, not(a)), or(c, not(a)) ),  // C: both ors can be satisfied via -$1 alone
+            and(a, b)                              // D: needs $2
+        )
+        const B = and( not(b), not(c) )           // needs -$2 AND -$3
 
-        // 3. Solver: not(hash[0]) should be SAT iff some msg gave false above
-        {
-            const ctx = {}; globalCtx = ctx
-            const { hash } = sha256DSL8(1, ctx, 1, rounds)
-            const exp = denot(not(hash[0])) // denot OUTSIDE the not, correct
-            globalCtx.memo = {}; globalCtx.ticks = 0
-            const sol = await solve(exp, [], [], undefined, 0)
-            console.log(`rounds=${rounds} solve(not(hash[0])) =`, sol === undefined ? "UNSAT" : show(sol))
-        }
+        const top = and(A, B)
+
+        console.log("brute 1=F,2=F,3=F:", evaluate(top, [false, false, false])) // true
+        globalCtx.memo = {}
+        console.log(globalCtx.memo)
+        console.log("solve:", show(await solve(denot(top)))) // expect SAT, gets UNSAT
+        console.log("::::BUG")
+
+        await releaseCtx(ctx)
+
     }
 
-
-
-
-//THE BUG REPRODUCTION:
-{
- //throw " wait"
-
-console.log("BUG::::")
-  const ctx = await acquireCtx()
-  globalCtx.bug = false
-  const a = v(ctx), b = v(ctx), c = v(ctx)   // $1, $2, $3 — create leaves first
-
-  const A = or(
-    and( or(b, not(a)), or(c, not(a)) ),  // C: both ors can be satisfied via -$1 alone
-    and(a, b)                              // D: needs $2
-  )
-  const B = and( not(b), not(c) )           // needs -$2 AND -$3
-
-  const top = and(A, B)
-
-  console.log("brute 1=F,2=F,3=F:", evaluate(top, [false, false, false])) // true
-  globalCtx.memo = {}
-  console.log(globalCtx.memo)
-  console.log("solve:", show(await solve(denot(top)))) // expect SAT, gets UNSAT
-  console.log("::::BUG")
-
-  await releaseCtx(ctx)
-
-}
-
-{
-      console.log("::::BUG2")
-  const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
-  const m = v(ctx);
-  const O = one(m), Z = zero(m);
-  const F = and(O, Z);
-  const expr = xor(xor(m, Z), F);
-  console.log("brute m=F:", evaluate(expr, [false])); // false
-  console.log("brute m=T:", evaluate(expr, [true]));  // true
-  console.log("solve(not(expr)):", show(await solve(denot(not(expr))))); // should be SAT, is UNSAT
-  console.log("solve(expr):",show((await solve(denot(expr))))); // SAT
-  await releaseCtx(ctx);
+    {
         console.log("::::BUG2")
-}
+        const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
+        const m = v(ctx);
+        const O = one(m), Z = zero(m);
+        const F = and(O, Z);
+        const expr = xor(xor(m, Z), F);
+        console.log("brute m=F:", evaluate(expr, [false])); // false
+        console.log("brute m=T:", evaluate(expr, [true]));  // true
+        console.log("solve(not(expr)):", show(await solve(denot(not(expr))))); // should be SAT, is UNSAT
+        console.log("solve(expr):",show((await solve(denot(expr))))); // SAT
+        await releaseCtx(ctx);
+        console.log("::::BUG2")
+    }
 
 
 
 
-const ctx3 = await acquireCtx()
+    const ctx3 = await acquireCtx()
+
+    const shaout = p()
         
-   
-    
+    try {
 
+        //await quickSolverTest(2, ctx3)
 
+        console.log("Solving sha...")
 
+        const exp = denot(not(sha256DSL8(4, ctx3, 1, 1).hash[5]))
+        
+        //globalCtx.disabelGenVal = true
+        const res = await solve(exp)
+        console.log(res)
 
-try {
-    //await quickSolverTest(1, ctx3)
-    //await quickSolverTest(2, ctx3)
+        //todo minor bug with result of solve being an object sometimes
+        console.log(ctx3.memo)
 
-    console.log("Solving sha...")
+        if (res === undefined) {
+            console.log("UNSAT!")
+            let found = false
+            for (let num = 0; num<=255; num++) {
+                if(evaluate(exp, numberToInput(num))) {
+                    shaout(`solver UNSAT, but SAT input found: ${num}`, "yellow")
+                    found = true
+                    break
+                }
+            }
 
-    const exp = denot(not(sha256DSL8(1, ctx3, 1, 8).hash[0]))
-    
-    console.log(await solve(exp))
+            if (!found) shaout(`UNSAT!`, "yellow")
 
-    //todo minor bug with result of solve being an object sometimes
-    console.log(ctx3.memo)
-
-} catch (e) {
-    console.error(e)
-    console.log(globalCtx.memo)
-
-    //throw e
-} finally {
-    await releaseCtx(ctx3)
-}
-
-
-
-   
-
-
-
-
-    return
-
-
-
-    function assertHash(L, msgNum, expectedHashByte, label) {
-        const ctx = {}
-        const { messageVars, hash } = sha256DSL8(L, ctx)
-        const input = numberToInput(msgNum, L)
-        // check all 8 bits, not just hash[0]
-        for (let i = 0; i < 8; i++) {
-            const exp = hash[i]
-            const got = evaluate(exp, input)
-            const want = ((expectedHashByte >> (7 - i)) & 1) === 1
-            console.assert(got === want,
-            `${label} L=${L} msg=${msgNum} hash[${i}] got=${got} want=${want}`)
+        } else {
+            shaout(`solution found: ${solutionToNum(res)}; evaluate is ${evaluate(exp, numberToInput(solutionToNum(res)))}`, "yellow")
         }
-        console.log(`ok ${label} L=${L} msg=${msgNum} -> hash=0x${expectedHashByte.toString(16).padStart(2,'0')}`)
+        
+
+    } catch (e) {
+        console.error(e)
+        console.log(globalCtx.memo)
+
+        //throw e
+    } finally {
+        await releaseCtx(ctx3)
     }
-
-
-
-    // L=1: 1 message bit
-    assertHash(1, 0, 0x28, "L1-zero")
-    assertHash(1, 1, 0xD1, "L1-one")
-
-    // L=2
-    assertHash(2, 0, 0xCE, "L2-0")   // 00 -> 11001110, hash[0]=true
-    assertHash(2, 1, 0x0C, "L2-1")   // 01 -> 00001100, hash[0]=false
-    assertHash(2, 2, 0xFC, "L2-2")   // 10 -> 11111100, hash[0]=true
-    assertHash(2, 3, 0x19, "L2-3")   // 11 -> 00011001, hash[0]=false (from brute set)
-
-    // L=3
-assertHash(3, 0, 0x18) // 000 -> hash[0]=false
-assertHash(3, 1, 0x3E) // 001 -> hash[0]=false  <- this is where 0x3E belongs
-assertHash(3, 2, 0xE3) // 010 -> hash[0]=true
-assertHash(3, 3, 0x1C)
-assertHash(3, 4, 0x28)
-assertHash(3, 5, 0x4A) // 101 -> your screenshot, correct
-assertHash(3, 6, 0x90)
-assertHash(3, 7, 0x10)
-
-    // L=4
-    assertHash(4, 0, 0xF8, "L4-0")   // hash[0]=true
-    assertHash(4, 2, 0x3D, "L4-2")   // hash[0]=false
-
-    // L=5
-    assertHash(5, 0, 0xA7, "L5-0")   // hash[0]=true
-    assertHash(5, 2, 0x6E, "L5-2")   // hash[0]=false
-
-    // L=6
-    assertHash(6, 0, 0xB6, "L6-0")   // hash[0]=true
-    assertHash(6, 2, 0x7A, "L6-2")   // hash[0]=false
-
-    // L=7
-    assertHash(7, 0, 0xF6, "L7-0")   // hash[0]=true
-    assertHash(7, 1, 0x3A, "L7-1")   // hash[0]=false
-
-    // L=8
-    assertHash(8, 0,   0x01, "L8-0")   // hash[0]=false
-    assertHash(8, 1,   0x3D, "L8-1")   // hash[0]=false
-    assertHash(8, 2,   0xC8, "L8-2")   // hash[0]=true
-
-    assertHash(8, 200, 0x44)   // 11001000 -> hash[0]=false
-    assertHash(8, 255, 0xA0)   // 11111111 -> hash[0]=true
-    assertHash(16, 0xABCD, 0x6F)
-    assertHash(16, 0x1234, 0xE5)
-
-
-
-
-    function stringToInput(s) {
-        const out = []
-        for (let i = 0; i < s.length; i++) {
-            const code = s.charCodeAt(i)
-            for (let b = 7; b >= 0; b--) out.push(((code >> b) & 1) === 1)
-        }
-        return out
-    }
-
-    function stringToInput(s) {
-  const out = []
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i)
-    for (let b = 7; b >= 0; b--) out.push(((code >> b) & 1) === 1)
-  }
-  return out
-}
-
-function assertSha256Word0(str, expectedHex, label) {
-  const input = stringToInput(str)
-  const ctx = {}
-  globalCtx = ctx
-  console.time(`build ${label}`)
-  const { hash } = sha256DSL(input.length, ctx)
-  console.timeEnd(`build ${label}`)
-
-  const evalInput = input.length === 0 ? [false] : input
-  const wantWord0 = expectedHex.slice(0, 8) // first 8 hex chars = 32 bits
-
-  for (let b = 0; b < 32; b++) {
-    console.time(`bit ${b}`)
-    const got = evaluate(hash[b], evalInput)
-    console.timeEnd(`bit ${b}`)
-    const hexDigit = parseInt(expectedHex[Math.floor(b / 4)], 16)
-    const want = ((hexDigit >> (3 - (b % 4))) & 1) === 1
-    console.log(`${label} bit=${b} got=${got} want=${want}`)
-    if (got !== want) {
-      console.log(`❌ FAIL ${label} at bit ${b}, stopping`)
-      return false
-    }
-  }
-  console.log(`✅ ok word0 ${label} "${str}" -> ${wantWord0}`)
-  return true
-}
-
-assertSha256Word0("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "empty")
-
-
-
-
-
-
-    // todo: enumerate ast nodes to form a DAG,to avoid intermdiate blow up. Node-id become variable.
-    // we only open them after contradiction and var-dup passed. This willavoid intermediate blow-up
 
 }
 
@@ -2099,20 +1924,6 @@ async function submitBlock(node, blockHex) {
 // await submitBlock(node, 'your testnet block hex');
 </code>
 
-<code>
-    last big bug
-    
-    todo: add to tests
-    
-    
-
-one problem is here:
-
-if (result === undefined) {
-  globalCtx.memo[key] = UNDEF;   // <-- unconditional overwrite
-}
-    
-        </code>
 </body>
 
 
