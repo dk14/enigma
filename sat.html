@@ -708,14 +708,10 @@
             if (exp.op === 'not') {
                 if (exp.exp().op) throw "needs denot!"
                 if (posPrefix.some(x => x === exp.exp())) return finish(undefined)
-                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
             }
-
- 
-            if (contradicts(exp, posPrefix, negPrefix)) return finish(undefined)
 
             if (exp.op === 'and') {
 
@@ -760,6 +756,9 @@
                         const ii = i
 
                         const nextGen = async function* (acc, i) {
+
+                            if (contradicts(x, acc.pos, acc.neg)) return
+
                             const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
                             
                             if (globalCtx.bug) console.log("hello") 
@@ -841,6 +840,11 @@
             }
 
             if (exp.op === 'or'){
+
+                if ((new Set(posPrefix).intersection(new Set(negPrefix))).size > 0){
+                    throw "prefix poisoned"
+                }
+                
                 if (k === undefined) {
                     const solved = solveG(syntheticAnd(exp), [...posPrefix], [...negPrefix], k, nesting + 1)
                     for await (s of solved) {
@@ -854,8 +858,7 @@
                     const wrapped = child.op === 'or' ? syntheticAnd(child) : child
 
                     const solved = (() => {
-                        if (contradicts(wrapped, posPrefix, negPrefix)) return undefined
-                        else return solveG(wrapped, [...posPrefix], [...negPrefix], 1, nesting + 1)
+                        return solveG(wrapped, [...posPrefix], [...negPrefix], 1, nesting + 1)
                     })()
 
                     if (!solved) {
@@ -1685,9 +1688,9 @@ const testSha = async () => {
 
         console.log("Solving sha...")
 
-        const exp = denot(not(sha256DSL8(4, ctx3, 1, 1).hash[5]))
+        const exp = denot(not(sha256DSL8(2, ctx3, 1, 2).hash[5]))
         
-        //globalCtx.disabelGenVal = true
+        globalCtx.disabelGenVal = false
         const res = await solve(exp)
         console.log(res)
 
