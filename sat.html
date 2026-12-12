@@ -229,7 +229,8 @@
     // returns { hit: true, value } or { hit: false }
     const memoized = (exp, posPrefix, negPrefix, k) => {
         if (!globalCtx.memo) globalCtx.memo = {}
-        if (!globalCtx.hits) globalCtx.hits = 0
+        if (!globalCtx.hits) globalCtx.hits = 0;
+        if (globalCtx.nomemo) return { hit: false };
 
         const key = memoKey(exp, posPrefix, negPrefix, k);
 
@@ -250,6 +251,7 @@
     };
 
     const memoize = (exp, posPrefix, negPrefix, k, result) => {
+        if (globalCtx.nomemo) return result
         if (!globalCtx.memo) globalCtx.memo = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (result === undefined) {
@@ -1663,6 +1665,8 @@ const testSha = async () => {
         const target = T1[0];
 
         //console.log(show(target))
+        globalCtx.disabelGenVal = false
+        globalCtx.nomemo = false
         const sol = await solve(denot(target));
 
         console.log(show(sol))
@@ -1696,7 +1700,7 @@ const testSha = async () => {
 
         const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
         
-        globalCtx.disabelGenVal = true
+        globalCtx.disabelGenVal = false
         const res = await solve(exp)
         console.log(res)
 
