@@ -971,7 +971,9 @@
 
         const solution = await solve(denot(arrExp))
 
-        solveTest(show(solution) + "\n" + solutionToNum(solution) + " should be " + input, "grey")
+        const okay = solutionToNum(solution) === input
+
+        solveTest("[arraqy_eq test]:\n" + show(solution) + "\n" + solutionToNum(solution) + " should be " + input, okay ? "grey" : "red")
         
         await releaseCtx(ctx2)
 
@@ -1694,7 +1696,7 @@ const testSha = async () => {
 
         const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
         
-        globalCtx.disabelGenVal = false
+        globalCtx.disabelGenVal = true
         const res = await solve(exp)
         console.log(res)
 
