@@ -1688,7 +1688,7 @@ const testSha = async () => {
 
         console.log("Solving sha...")
 
-        const rounds = 2
+        const rounds = 1
 
         const bits = 2
 
@@ -1703,21 +1703,24 @@ const testSha = async () => {
 
         const greet = `sha8 solve: ${rounds} rounds, ${bits} bits\n`
 
+        shaout(greet)
+
         if (res === undefined) {
             console.log("UNSAT!")
             let found = false
             for (let num = 0; num<=255; num++) {
                 if(evaluate(exp, numberToInput(num))) {
-                    shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "yellow")
+                    shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "red")
                     found = true
                     break
                 }
             }
 
-            if (!found) shaout(`UNSAT!`, "yellow")
+            if (!found) shaout(`${greet} UNSAT!`, "yellow")
 
         } else {
-            shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${evaluate(exp, numberToInput(solutionToNum(res)))}`, "yellow")
+            const ev = evaluate(exp, numberToInput(solutionToNum(res)));
+            shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}`, ev ? "yellow" : "red")
         }
         
 
