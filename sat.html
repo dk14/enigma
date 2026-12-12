@@ -699,7 +699,7 @@
     
             if (!exp.op) { 
                 if (negPrefix.some(x => x === exp)) return finish(undefined)
-                posPrefix.push(exp)
+                if (!posPrefix.some(x => x === exp)) posPrefix.push(exp)
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
@@ -708,7 +708,7 @@
             if (exp.op === 'not') {
                 if (exp.exp().op) throw "needs denot!"
                 if (posPrefix.some(x => x === exp.exp())) return finish(undefined)
-                negPrefix.push(exp.exp())
+                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
@@ -721,7 +721,6 @@
 
                 const extra = exp.data().filter(x => isSomeVal(x))
                 
-                //todo: dedup and sort (using orders); sort is probably in opposite direction: test on sums
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
 
@@ -1645,7 +1644,7 @@ const testSha = async () => {
         // Bug: UNSAT / Guard OR-genvar id=2
 
         console.log("::::BUG3")
-        const ctx = acquireCtx();
+        const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; globalCtx.leafs = new Set();
 
         const h  = [one()];
         const e0 = [one()];
@@ -1658,7 +1657,7 @@ const testSha = async () => {
 
         const target = T1[0];
 
-        console.log(show(target))
+        //console.log(show(target))
         const sol = await solve(denot(target));
 
         console.log(show(sol))
@@ -1667,6 +1666,8 @@ const testSha = async () => {
         // Bug trace: OR-genvar wrapped id=2 getid=2 NOT in leafs
         // pos=[28,23,18,6] neg=[8,2,13,10,12] k=1
         // 2 added to neg by AND 22 (tick 6), OR later called for same 2
+
+        await releaseCtx(ctx);
 
         console.log("::::BUG3")
     }
