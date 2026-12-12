@@ -1985,6 +1985,32 @@ async function submitBlock(node, blockHex) {
 // await submitBlock(node, 'your testnet block hex');
 </code>
 
+FIX for BUG3:
+
+<code>
+    // AND: TEMP for horizontal check, don't push unexpanded genvars into real prefix
+const TEMPpos = [...posPrefix], TEMPneg = [...negPrefix]
+for (let x of exp.data()) {
+    if (contradicts(x, TEMPpos, TEMPneg)) return // no finish, no finishall
+    if (isGenVal(x)) addPos(TEMPpos, x)
+    else if (isGenNotVal(x)) addNeg(TEMPneg, x)
+}
+// only leaves go into real prefix
+for (let x of exp.data()) {
+    if (isSomeVal(x)) {
+        if (isGenVal(x)) addPos(posPrefix, x)
+        else if (isGenNotVal(x)) addNeg(negPrefix, x)
+    }
+}
+
+// solveVariations / nextGen: add one genvar at a time, before its solveG
+// acc already has previous children's expanded leafs (via r.pos/r.neg)
+const curPos = [...acc.pos], curNeg = [...acc.neg]
+if (isGenVal(x)) addPos(curPos, x)
+else if (isGenNotVal(x)) addNeg(curNeg, x)
+if (contradicts(x, acc.pos, acc.neg)) return
+for await (let r of solveG(x, curPos, curNeg, positions[ii])) { ... }
+</code>
 </body>
 
 
