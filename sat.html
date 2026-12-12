@@ -24,6 +24,8 @@
                 await new Promise(resolve => ctxQueue.push(resolve))
             }
             globalCtx = {}
+            if (!globalCtx.counter) globalCtx.counter = 0
+            if (!globalCtx.leafs) globalCtx.leafs = new Set()
             return globalCtx
         }
 
@@ -110,11 +112,11 @@
     <script>
         // High-level DSL for algorithms
 
-        const one = (templateVar = 9999) => {
+        const one = (templateVar = 1) => {
             return or(templateVar, not(templateVar))
         }
 
-        const zero = (templateVar = 9999) => {
+        const zero = (templateVar = 1) => {
             return and(templateVar, not(templateVar))
         }
 
@@ -152,6 +154,14 @@
 
         const numberToInput = (num, k, templateVar = 1) => {
             return num.toString(2).padStart(k, '0').split('').map(x => x === '1')
+        }
+
+        function xorMany(...arrs) {
+            let acc = arrs[0];
+            for (let k = 1; k < arrs.length; k++) {
+                acc = acc.map((x, i) => xor(x, arrs[k][i]));
+            }
+            return acc;
         }
 
 
@@ -1628,6 +1638,37 @@ const testSha = async () => {
         console.log("solve(expr):",show((await solve(denot(expr))))); // SAT
         await releaseCtx(ctx);
         console.log("::::BUG2")
+    }
+
+    {
+        // all-ones, 2-round SHA8-style xor chain, should be SAT (True)
+        // Bug: UNSAT / Guard OR-genvar id=2
+
+        console.log("::::BUG3")
+        const ctx = acquireCtx();
+
+        const h  = [one()];
+        const e0 = [one()];
+        const W0 = [one()];
+        const W1 = [one()];
+
+        const T0 = xorMany(h, e0, W0); // T0 = h ^ e0 ^ W0
+        const e1 = T0;
+        const T1 = xorMany(h, e1, W1); // T1 = h ^ e1 ^ W1
+
+        const target = T1[0];
+
+        console.log(show(target))
+        const sol = await solve(denot(target));
+
+        console.log(show(sol))
+
+        console.log((sol ? "SAT" : "UNSAT") + " should be SAT"); // expected: SAT
+        // Bug trace: OR-genvar wrapped id=2 getid=2 NOT in leafs
+        // pos=[28,23,18,6] neg=[8,2,13,10,12] k=1
+        // 2 added to neg by AND 22 (tick 6), OR later called for same 2
+
+        console.log("::::BUG3")
     }
 
 
