@@ -255,6 +255,7 @@
         if (!globalCtx.memo) globalCtx.memo = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (result === undefined) {
+            if (globalCtx.memo[key]) throw "collision!!"
             globalCtx.memo[key] = UNDEF
         } else {
             result.prefixes = [{posPrefix, negPrefix, posout: result.pos, negout: result.neg}]
@@ -265,7 +266,7 @@
                 globalCtx.memo[key] = { done: false, values: [ result ] }
             } else {
                 if (!globalCtx.memo[key].done) {
-                    const same = globalCtx.memo[key].values.find(x => (x.count ?? 0) === (result.count ?? 0))
+                    const same = globalCtx.memo[key].values.find(x => (x.count ?? 0) === (result.count ?? 1))
                     if (same) {
                         same.prefixes = [...same.prefixes, ...result.prefixes]
                     } else {
@@ -423,6 +424,7 @@
 
         const syntheticNot = exp => {
             return {
+                synthetic: true,
                 negative: true,
                 op: "not",
                 id: exp.id ?? exp,
@@ -450,16 +452,32 @@
             }
         }
 
-         const denot = (exp) => { 
+        const negateDenot = (exp) => {
+            throw "yes"
+            return {
+                negative: !exp.negative,
+                op: exp.op,
+                id: exp.id,
+                data: () => exp.data()
+            }
+        }
+
+         const denot = (exp) => {  //TODO: fix negation bug
+            //if (exp.negative) throw "double denot"
+            if ((exp.negative !== undefined) && (exp.op === 'and' || exp.op === 'or')) return exp
             if (exp.op === 'not') {
-                if (exp.exp().op === 'or') {
+                const inner = exp.exp()
+                if ((inner.op === 'and' || inner.op === 'or') && (inner.negative !== undefined)) {
+                    throw "yess"
+                    return negateDenot(inner)
+                } else if (inner.op === 'or') {
                     return {
                       negative: true,
                       op: 'and', // 
                       id: exp.exp().id,
                       data: () => exp.exp().data().map(x => denot(syntheticNot(x)))
                     }
-                } else if (exp.exp().op === 'and'){
+                } else if (inner.op === 'and'){
    
                     return {
                       negative: true,
@@ -468,10 +486,10 @@
                       data: () => exp.exp().data().map(x => denot(syntheticNot(x)))
                     }
                     
-                } else if (exp.exp().op === 'not'){
-                    return denot(exp.exp().exp())
+                } else if (inner.op === 'not'){
+                    return denot(inner.exp())
                 } else {
-                    return syntheticNot(exp.exp())
+                    return syntheticNot(inner)
                 }
             } else {
                 if (exp.op) {
@@ -559,7 +577,7 @@
             }
 
             if (exp.op === 'not' && exp.exp().op !== undefined) {
-                return compactify(denot(exp))
+                return exp
             }
 
             
@@ -646,15 +664,11 @@
 // if (k==underined, aka root or): should pass s.result, should propagate s.pos and s.neg
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
 
-
-
             if (!globalCtx.ticks) globalCtx.ticks = 0
             
             await progressTicks(posPrefix, negPrefix, k, nesting)
             //if (globalCtx.memo && globalCtx.memo.length > 1000) globalCtx.memo = {}
 
-            
-            
             const snapPos = [...posPrefix]
             const snapNeg = [...negPrefix]
             
@@ -668,7 +682,7 @@
                     }
                     return
                 } else {
-                    return undefined
+                    return
                 }
             }
 
@@ -700,7 +714,12 @@
             }
     
             if (!exp.op) { 
-                if (negPrefix.some(x => x === exp)) return finish(undefined)
+                if (negPrefix.some(x => x === exp)) {
+                    //throw "alive"
+                    finish(undefined)
+                    finishall()
+                    return 
+                }
                 if (!posPrefix.some(x => x === exp)) posPrefix.push(exp)
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
@@ -709,8 +728,13 @@
 
             if (exp.op === 'not') {
                 if (exp.exp().op) throw "needs denot!"
-                if (posPrefix.some(x => x === exp.exp())) return finish(undefined)
-                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
+                if (posPrefix.some(x => x === exp.exp())) {
+                    //throw "alive2"
+                    finish(undefined)
+                    finishall()
+                    return
+                }
+                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp)
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
@@ -723,17 +747,17 @@
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
 
+                const tempPos = [...posPrefix]
+                const tempNeg = [...negPrefix]
+
                 if (!globalCtx.disabelGenVal) {
                     for (let x of exp.data()) {
-                        if (contradicts(x, posPrefix, negPrefix)) {
-                            finish(undefined)
-                            finishall()
+                        if (contradicts(x, tempPos, tempNeg)) {
                             return
                         }
-                        if (isGenVal(x)) addPos(posPrefix, x)
-                        else if (isGenNotVal(x)) addNeg(negPrefix, x)
+                        if (isGenVal(x)) addPos(tempPos, x)
+                        else if (isGenNotVal(x)) addNeg(tempNeg, x)
                     }
-
                 }
                 
 
@@ -760,7 +784,9 @@
 
                         const nextGen = async function* (acc, i) {
 
-                            if (contradicts(x, acc.pos, acc.neg)) return
+                            if (contradicts(x, acc.pos, acc.neg)) throw "explicit genvar contradiction in AST"
+                            if (isGenVal(x)) addPos(posPrefix, x)
+                            else if (isGenNotVal(x)) addNeg(negPrefix, x)
 
                             const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
                             
@@ -1682,6 +1708,38 @@ const testSha = async () => {
         console.log("::::BUG3")
     }
 
+    {
+        console.log("::::BUG4-mini-false-SAT")
+
+        const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; 
+
+        const a = v(ctx), b = v(ctx), c = v(ctx);
+        const g = or(a, b)
+        const left = and(not(g), c)
+
+
+        const f= and(left, g)
+
+        const exp = denot(f)
+
+        const r = await solve(exp)
+
+        for (const av of [false, true])
+            for (const bv of [false, true])
+                for (const cv of [false, true])
+                    if (evaluate (exp, [av, bv, cv])) console.log("It actually SAT")
+
+        if (!r) {
+            console.log("SUCCESS")
+        } else {
+            console.log("FAILURE: false SAT: " + show(r))
+        }
+
+
+        await releaseCtx(ctx);
+        console.log("::::BUG4-mini-false-SAT")
+    }
+
 
 
 
@@ -1695,11 +1753,11 @@ const testSha = async () => {
 
         console.log("Solving sha...")
 
-        const rounds = 1
+        const rounds = 2 // 5 rounds and 4 bits works well, bug 4 is likely triggered by padding
 
         const bits = 2
 
-        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
+        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[4]))
         
         globalCtx.disabelGenVal = false
         const res = await solve(exp)
@@ -1985,32 +2043,6 @@ async function submitBlock(node, blockHex) {
 // await submitBlock(node, 'your testnet block hex');
 </code>
 
-FIX for BUG3:
-
-<code>
-    // AND: TEMP for horizontal check, don't push unexpanded genvars into real prefix
-const TEMPpos = [...posPrefix], TEMPneg = [...negPrefix]
-for (let x of exp.data()) {
-    if (contradicts(x, TEMPpos, TEMPneg)) return // no finish, no finishall
-    if (isGenVal(x)) addPos(TEMPpos, x)
-    else if (isGenNotVal(x)) addNeg(TEMPneg, x)
-}
-// only leaves go into real prefix
-for (let x of exp.data()) {
-    if (isSomeVal(x)) {
-        if (isGenVal(x)) addPos(posPrefix, x)
-        else if (isGenNotVal(x)) addNeg(negPrefix, x)
-    }
-}
-
-// solveVariations / nextGen: add one genvar at a time, before its solveG
-// acc already has previous children's expanded leafs (via r.pos/r.neg)
-const curPos = [...acc.pos], curNeg = [...acc.neg]
-if (isGenVal(x)) addPos(curPos, x)
-else if (isGenNotVal(x)) addNeg(curNeg, x)
-if (contradicts(x, acc.pos, acc.neg)) return
-for await (let r of solveG(x, curPos, curNeg, positions[ii])) { ... }
-</code>
 </body>
 
 
