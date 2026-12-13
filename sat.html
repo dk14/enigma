@@ -468,14 +468,13 @@
                 const inner = exp.exp()
                 if (inner.op === 'or') {
                     return {
-                      negative: true,
-                      op: 'and', // 
+                      negative: true, //fix parity
                       id: inner.id,
                       data: () => inner.data().map(x => denot(syntheticNot(x)))
                     }
                 } else if (inner.op === 'and'){
                     return {
-                      negative: true,
+                      negative: true, //fix parity
                       op: 'or', 
                       id: inner.id,
                       data: () => inner.data().map(x => denot(syntheticNot(x)))
