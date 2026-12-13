@@ -12,6 +12,81 @@
                 pre.textContent = text + "\n"
             }
         }
+
+        const input = (defaultv, color = 'green', rows = 5, btntext = 'SOLVE') => {
+            return async (handler) => {
+                const text = document.createElement('textarea')
+                text.value = JSON.stringify(defaultv, null, 2)
+                text.rows = rows
+                text.style.backgroundColor = 'black'
+                text.style.width = '100%'
+                text.style.color = color
+                text.style.border = `2px solid ${color}`
+                text.style.outline = 'none'
+                text.style.overflow = 'hidden'
+                text.style.resize = 'none'
+                text.style.display = 'block'
+                text.style.minHeight = '140px'
+                text.style.boxSizing = 'border-box'
+
+                text.style.height = text.scrollHeight + 'px'
+
+                document.body.appendChild(text)
+
+                const div = document.createElement('div')
+                div.style.display = 'block'
+                div.style.width = "100 px"
+
+                const btn = document.createElement('btn')
+                btn.textContent = btntext
+               
+                btn.style.display = 'block'
+                btn.style.backgroundColor = 'black'
+                btn.style.color = color
+                btn.style.border = `2px solid ${color}`
+                btn.style.outline = 'none'
+                btn.style.textAlign = 'center'
+
+                
+                btn.style.boxSizing = 'border-box'
+                btn.style.width = "100 px"
+
+                div.appendChild(btn)
+                document.body.appendChild(div)
+
+                btn.style.display = 'none'
+                await handler(defaultv)
+                btn.style.display = 'block'
+
+            
+                let parsed = defaultv
+
+                text.addEventListener('input', async (e) => {
+                    text.style.height = text.scrollHeight + 'px'
+
+                    try {
+                        parsed = JSON.parse(e.target.value)
+                    } catch (e) {
+                        text.style.color = red
+                    }
+                    text.style.color = color
+                })
+
+                btn.addEventListener('click', async (e) => {
+                    btn.style.display = 'none'
+
+                    try {
+                        await handler(parsed)
+                    } finally {
+
+                    }
+
+                    btn.style.display = 'block'
+                    text.style.color = color
+                })
+            }
+
+        }
     </script>
     <script>
         let globalCtx = null
@@ -1364,7 +1439,7 @@ const testSha = async () => {
 
     // returns Array<expr> length 256, MSB first
 
-    const sha256DSLFromBits = (messageBits, ctx, templateVar = 1) => {
+    const sha256DSLFromBits = (messageBits, ctx, templateVar = 1, rounds = 64) => {
 
         const L = messageBits.length;
 
@@ -1421,7 +1496,7 @@ const testSha = async () => {
 
             // 64 rounds
 
-            for (let t = 0; t < 64; t++) {
+            for (let t = 0; t < rounds; t++) {
 
                 const T1 = addManyArrays(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
                 const T2 = addManyArrays(Sigma0(a), Maj(a, b, c2));
@@ -1466,11 +1541,11 @@ const testSha = async () => {
 
     // Returns { messageVars, hash }
 
-    const sha256DSL = (L, ctx, templateVar = 1) => {
+    const sha256DSL = (L, ctx, templateVar = 1, rounds = 64) => {
 
-    const messageVars = allocateArray(L, ctx);
+        const messageVars = allocateArray(L, ctx);
 
-    const hash = sha256DSLFromBits(messageVars, ctx, templateVar);
+        const hash = sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
         return { messageVars, hash };
     };
 
@@ -1787,89 +1862,106 @@ const testSha = async () => {
         console.log("::::BUG4-mini-false-SAT")
     }
 
+    const cfgStart = {
+        rounds: 2,
+        bits: 2,
+        toy: true,
+        output: 'xxx0xxxx'
+    }
 
 
+    input(cfgStart)(async (cfg) => {
+        const ctx3 = await acquireCtx()
 
-    const ctx3 = await acquireCtx()
+        const shaout = p()
+            
+        try {
 
-    const shaout = p()
-        
-    try {
+            //await quickSolverTest(2, ctx3)
 
-        //await quickSolverTest(2, ctx3)
+            console.log("Solving sha...") //solving
 
-        console.log("Solving sha...") //solving
+            
 
-        const rounds = 2 // 5 rounds and 4 bits works well, bug 4 is likely triggered by padding
+            const rounds = cfg.rounds // 5 rounds and 4 bits works well, bug 4 is likely triggered by padding
 
-        const bits = 2
+            const bits = cfg.bits
 
-        const hash = sha256DSL8(bits, ctx3, 1, rounds)
+            const hash = cfg.toy ? sha256DSL8(bits, ctx3, 1, rounds) : sha256DSL(bits, ctx3, 1, rounds)
 
-        const allquery = []
+            const allquery = []
 
-        const ouput = Array(8).fill(undefined)
+            const output = Array(8).fill(undefined)
 
-        ouput[4] = false
-        //ouput[3] = true
-
-        ouput.forEach((x, i) => {
-            if (x === true) {
-                allquery.push(hash.hash[i])
-            } else if (x === false) {
-                allquery.push(not(hash.hash[i]))
-            }
-        })
-
-
-        const query = and(...allquery)
-
-        const exp = denot(query)
-        
-        globalCtx.disabelGenVal = false
-
-        const greet = `sha8 solve: ${rounds} rounds, ${bits} bits, output = ${ouput.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
-
-        shaout(greet, "pink")
-
-        await new Promise(r => setTimeout(r, 0))
-
-        
-        const res = await solve(exp)
-        console.log(res)
-
-        //todo minor bug with result of solve being an object sometimes
-        console.log(ctx3.memo)
-
-   
-
-        if (res === undefined) {
-            console.log("UNSAT!")
-            let found = false
-            for (let num = 0; num<=255; num++) {
-                if(evaluate(exp, numberToInput(num))) {
-                    shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "red")
-                    found = true
-                    break
+            for (i = 0; i < cfg.output.length; i++){
+                if (cfg.output[i] === '0') {
+                    output[i] = false 
+                }
+                if (cfg.output[i] === '1') {
+                    output[i] = true 
                 }
             }
 
-            if (!found) shaout(`${greet} UNSAT!`, "yellow")
+            output.forEach((x, i) => {
+                if (x === true) {
+                    allquery.push(hash.hash[i])
+                } else if (x === false) {
+                    allquery.push(not(hash.hash[i]))
+                }
+            })
 
-        } else {
-            const ev = evaluate(exp, numberToInput(solutionToNum(res)));
-            shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}`, ev ? "yellow" : "red")
+
+            const query = and(...allquery)
+
+            const exp = denot(query)
+            
+            globalCtx.disabelGenVal = false
+
+            const greet = `sha8 solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+
+            shaout(greet, "pink")
+
+            await new Promise(r => setTimeout(r, 0))
+
+            
+            const res = await solve(exp)
+            console.log(res)
+
+            //todo minor bug with result of solve being an object sometimes
+            console.log(ctx3.memo)
+
+    
+
+            if (res === undefined) {
+                console.log("UNSAT!")
+                let found = false
+                for (let num = 0; num<=255; num++) {
+                    if(evaluate(exp, numberToInput(num))) {
+                        shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "red")
+                        found = true
+                        break
+                    }
+                }
+
+                if (!found) shaout(`${greet} UNSAT!`, "yellow")
+
+            } else {
+                const ev = evaluate(exp, numberToInput(solutionToNum(res)));
+                shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}`, ev ? "yellow" : "red")
+            }
+            
+
+        } catch (e) {
+            console.error(e)
+            console.log(globalCtx.memo)
+
+            //throw e
+        } finally {
+            await releaseCtx(ctx3)
         }
-        
 
-    } catch (e) {
-        console.error(e)
-        console.log(globalCtx.memo)
-
-        //throw e
-    } finally {
-        await releaseCtx(ctx3)
-    }
+    })
+    
 
 }
 
@@ -2121,4 +2213,4 @@ async function submitBlock(node, blockHex) {
 
 
 
-</html>
+</html>k
