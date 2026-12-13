@@ -442,84 +442,65 @@
             }
         }
 
+        const syntheticOr = exp => {
+            return {
+                synthetic: true,
+                negative: exp.negative,
+                op: "or",
+                id: exp.id ?? exp,
+                data : () => [exp]
+            }
+        }
 
+         const denot = (exp) => {  //TODO: negation bug
+            if (exp.negative !== undefined && (exp.op === 'or' || exp.op === 'and')) throw "only synthetic NOT allowed"
+            
 
-         const syntheticOr = exp => {
-  return {
-    synthetic: true,
-    negative: exp.negative,
-    sparity: exp.sparity ?? exp.negative, // separate field, propagated
-    op: "or",
-    id: exp.id ?? exp,
-    data: () => [exp]
-  }
-}
+            if (exp.negative !== undefined && (exp.op === 'not' && exp.exp().op !== undefined)) {
 
-const denot = (exp) => {
-  if (exp.negative !== undefined && (exp.op === 'or' || exp.op === 'and')) throw "only synthetic NOT allowed"
+                if (!exp.synthetic) throw "only synthetic should be here"
+                if (!exp.negative) throw "only synthetic NOT allowed"
 
-  // helper inside denot only — adds separate sparity to syntheticNot, outer -> inner
-  const mkSynNot = (x, outerSparity) => {
-    const sn = syntheticNot(x)
-    const innerSp = x.sparity ?? false
-    sn.sparity = outerSparity ^ innerSp
-    return sn
-  }
+                //todo fix negation
+            }
 
-  // TODO block: syntheticNot of denot-ed genvar — use sparity, NOT negative
-  // no `if (!exp.negative)` check — regular not always gets negative, don't mix them
-  if (exp.sparity !== undefined && (exp.op === 'not' && exp.exp().op !== undefined)) {
-    if (!exp.synthetic) throw "only synthetic should be here"
-    const inner0 = exp.exp()
-    if (inner0.negative !== undefined && (inner0.op === 'and' || inner0.op === 'or')) {
-      const orig = [...inner0.data()]
-      const parity = exp.sparity
-      return {
-        negative: parity, // node gets negative based on that parity
-        sparity: parity,
-        op: inner0.op === 'and' ? 'or' : 'and',
-        id: inner0.id,
-        data: () => orig.map(c => denot(mkSynNot(c, parity)))
-      }
-    }
-  }
-
-  if (exp.op === 'not') {
-    const inner = exp.exp()
-    if (inner.op === 'or' || inner.op === 'and') {
-      const parity = exp.sparity ?? true // regular not -> True, always gets negative
-      return {
-        negative: parity,
-        sparity: parity,
-        op: inner.op === 'or' ? 'and' : 'or',
-        id: inner.id,
-        data: () => inner.data().map(x => denot(mkSynNot(x, parity)))
-      }
-    } else if (inner.op === 'not') {
-      const ie = inner.exp()
-      if (ie.negative !== undefined && (ie.op === 'and' || ie.op === 'or')) {
-        const parity = exp.sparity ?? false // double / quadruple -> False
-        const orig = [...ie.data()]
-        return { negative: parity, sparity: parity, op: ie.op, id: ie.id, data: () => [...orig] }
-      }
-      return denot(inner.exp())
-    } else {
-      const parity = exp.sparity ?? true
-      return syntheticOr(mkSynNot(inner, parity))
-    }
-  } else {
-    if (exp.op) {
-      return {
-        negative: false,
-        sparity: false,
-        id: exp.id, op: exp.op,
-        data: () => exp.data().map(x => denot(x))
-      }
-    } else {
-      return exp
-    }
-  }
-}
+            if (exp.op === 'not') {
+                const inner = exp.exp()
+                const parity = true
+                if (inner.op === 'or') {
+                    return {
+                      negative: parity,// todo fix parity
+                      op: 'and', // 
+                      id: inner.id,
+                      data: () => inner.data().map(x => denot(syntheticNot(x)))
+                    }
+                } else if (inner.op === 'and'){
+                    return {
+                      negative: parity,
+                      op: 'or', 
+                      id: inner.id,
+                      data: () => inner.data().map(x => denot(syntheticNot(x)))
+                    }
+                    
+                } else if (inner.op === 'not'){
+                    return denot(inner.exp())
+                } else {
+                    return syntheticNot(inner)
+                }
+            } else {
+                if (exp.op) {
+                    return {
+                      negative: false,
+                      id: exp.id, op: exp.op,
+                      data: () => exp.data().map(x => denot(x))
+                    }
+                                
+                } else {
+                    return exp
+                }
+                
+            }
+        }
         
 
         const compactify = (exp) => {
