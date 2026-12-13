@@ -628,17 +628,22 @@
 
         const solve = async (exp) => {
             const res = (await solveG(exp, [], [], undefined, 0).next())
+            await progressStats()
             return res.value?.result
         }
         
         const progress = p()
 
+        const progressStats = async () => {
+                progress(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`)
+                await new Promise(r => setTimeout(r, 0))
+        }
+
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
             globalCtx.ticks++
 
             if (globalCtx.ticks % 100 === 0) {
-                progress(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`)
-                await new Promise(r => setTimeout(r, 0))
+                await progressStats()
             }
 
             if (globalCtx.ticks > limit) {
@@ -661,6 +666,7 @@
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
 
             if (!globalCtx.ticks) globalCtx.ticks = 0
+            if (!globalCtx.cutoffs) globalCtx.cutoffs = 0
             
             await progressTicks(posPrefix, negPrefix, k, nesting)
             //if (globalCtx.memo && globalCtx.memo.length > 1000) globalCtx.memo = {}
@@ -730,7 +736,7 @@
                     finishall()
                     return
                 }
-                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp)
+                if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
                 yield finish(exp, [...posPrefix], [...negPrefix], 0)
                 finishall()
                 return
@@ -741,6 +747,11 @@
                 const extra = exp.data().filter(x => isSomeVal(x))
 
                 for (let x of extra) {
+                    if (contradicts(x, posPrefix, negPrefix)) {
+                        finish(undefined)
+                        finishall()
+                        return
+                    }
                     if (isVal(x)) addPos(posPrefix, x)
                     else if (isNotVal(x)) addNeg(negPrefix, x)
                 }
@@ -778,6 +789,21 @@
                         yield accFinit
                     })()
 
+                    if (!globalCtx.disabelGenVal && globalCtx.stepOver) {
+                        let j = 0
+                        for (let x of toSolve.map((or, j) => or.data()[positions[j]-1])) {
+
+                            if (contradicts(x, tempPos, tempNeg)) {
+                                globalCtx.cutoffs++
+                                throw j
+                            }
+                            if (isGenVal(x)) addPos(tempPos, x)
+                            else if (isGenNotVal(x)) addNeg(tempNeg, x)
+
+                            j++
+                        }
+                    }
+
                     let i = 0
                     
                     for (let x of toSolve) {
@@ -807,7 +833,11 @@
                             }                      
                         }
 
-                        accF = flatMap(accF, nextGen)
+                        if (globalCtx.stepOver) {
+                            accF = flatMap(accF, nextGen, () => {throw ii})
+                        } else {
+                            accF = flatMap(accF, nextGen)
+                        }
                         
                         i++
                     } 
@@ -1768,24 +1798,50 @@ const testSha = async () => {
 
         //await quickSolverTest(2, ctx3)
 
-        console.log("Solving sha...")
+        console.log("Solving sha...") //solving
 
         const rounds = 2 // 5 rounds and 4 bits works well, bug 4 is likely triggered by padding
 
         const bits = 2
 
-        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
+        const hash = sha256DSL8(bits, ctx3, 1, rounds)
+
+        const allquery = []
+
+        const ouput = Array(8).fill(undefined)
+
+        ouput[4] = false
+        //ouput[3] = true
+
+        ouput.forEach((x, i) => {
+            if (x === true) {
+                allquery.push(hash.hash[i])
+            } else if (x === false) {
+                allquery.push(not(hash.hash[i]))
+            }
+        })
+
+
+        const query = and(...allquery)
+
+        const exp = denot(query)
         
         globalCtx.disabelGenVal = false
+
+        const greet = `sha8 solve: ${rounds} rounds, ${bits} bits, output = ${ouput.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+
+        shaout(greet, "pink")
+
+        await new Promise(r => setTimeout(r, 0))
+
+        
         const res = await solve(exp)
         console.log(res)
 
         //todo minor bug with result of solve being an object sometimes
         console.log(ctx3.memo)
 
-        const greet = `sha8 solve: ${rounds} rounds, ${bits} bits\n`
-
-        shaout(greet)
+   
 
         if (res === undefined) {
             console.log("UNSAT!")
@@ -2014,7 +2070,7 @@ function blockBitArrayToHex(bits) {
 
 
 </script>
-<body><code>
+<body><code style="display: none">
 
 //BLOCK SUBMISSION
 
