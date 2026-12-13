@@ -67,7 +67,8 @@
                     try {
                         parsed = JSON.parse(e.target.value)
                     } catch (e) {
-                        text.style.color = red
+                        text.style.color = "red"
+                        throw e
                     }
                     text.style.color = color
                 })
@@ -2213,4 +2214,4 @@ async function submitBlock(node, blockHex) {
 
 
 
-</html>k
+</html>
