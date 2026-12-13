@@ -739,6 +739,11 @@
             if (exp.op === 'and') {
 
                 const extra = exp.data().filter(x => isSomeVal(x))
+
+                for (let x of extra) {
+                    if (isVal(x)) addPos(posPrefix, x)
+                    else if (isNotVal(x)) addNeg(negPrefix, x)
+                }
                 
                 const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
@@ -779,10 +784,12 @@
                         const ii = i
 
                         const nextGen = async function* (acc, i) {
+                            if (!globalCtx.disabelGenVal) {
 
-                            if (contradicts(x, acc.pos, acc.neg)) throw "explicit genvar contradiction in AST"
-                            if (isGenVal(x)) addPos(posPrefix, x)
-                            else if (isGenNotVal(x)) addNeg(negPrefix, x)
+                                if (contradicts(x, acc.pos, acc.neg)) throw "explicit genvar contradiction in AST"
+                                if (isGenVal(x)) addPos(posPrefix, x)
+                                else if (isGenNotVal(x)) addNeg(negPrefix, x)
+                            }
 
                             const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
                             
@@ -966,10 +973,18 @@
 
         const show = (exp) => {
             if (!exp) return "not found"
-            if (!exp.op)  return "$" + exp
+            if (!exp.op)  return "$" + exp 
             if (exp.op === 'and') return `${exp.data().map(x => show(x)).join('')}`
             if (exp.op === 'or') return `(${exp.data().map(x => show(x)).join(' + ')})`
             if (exp.op === 'not') return ` -(${show(exp.exp())}) `
+        }
+
+        const showall = (exp) => {
+            if (!exp) return "not found"
+            if (!exp.op)  return "$" + exp 
+            if (exp.op === 'and') return `(${exp.data().map(x => showall(x)).join('')})` + (exp.id !== undefined ? `<-#${exp.negative ? '-' : ''}${exp.id}# ` : '')
+            if (exp.op === 'or') return `(${exp.data().map(x => showall(x)).join(' + ')})` + (exp.id !== undefined ? `<-#${exp.negative ? '-' : ''}${exp.id}# ` : '')
+            if (exp.op === 'not') return ` -(${showall(exp.exp())}) ` + (exp.id !== undefined ? `<-#${exp.negative ? '-' : ''}${exp.id}# ` : '')
         }
     </script>
  
@@ -1716,7 +1731,13 @@ const testSha = async () => {
 
         const f= and(left, g)
 
+        console.log(showall(f))
         const exp = denot(f)
+
+        console.log(showall(exp))
+
+        globalCtx.disabelGenVal = true
+        globalCtx.nomemo = true
 
         const r = await solve(exp)
 
@@ -1753,7 +1774,7 @@ const testSha = async () => {
 
         const bits = 2
 
-        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[4]))
+        const exp = denot(not(sha256DSL8(bits, ctx3, 1, rounds).hash[5]))
         
         globalCtx.disabelGenVal = false
         const res = await solve(exp)
