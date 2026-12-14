@@ -99,6 +99,8 @@ If we consider physical limitations on human thinking and computation together w
 
 ---
 
+SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
+
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project, how do we (digidoom.org) interact with informal public?
 
 A: Safe public demonstration needs “expensive crazy hype” around it, so no one would believe it at first. it gives time for orgs and users to migrate.
