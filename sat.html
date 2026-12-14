@@ -67,7 +67,8 @@
                     try {
                         parsed = JSON.parse(e.target.value)
                     } catch (e) {
-                        text.style.color = red
+                        text.style.color = "red"
+                        throw e
                     }
                     text.style.color = color
                 })
@@ -224,7 +225,7 @@
         }
 
         const numberToArray = (num, k, templateVar = 1) => {
-            return num.toString(2).padStart(k, '0').split('').map(x => x === '1' ? one(templateVar) : zero(templateVar)).reverse()
+            return num.toString(2).padStart(k, '0').split('').map(x => x === '1' ? one(templateVar) : zero(templateVar))
         }
 
         const numberToInput = (num, k, templateVar = 1) => {
@@ -240,17 +241,15 @@
         }
 
 
-        const solutionToNum = (exp, l) => {
+        const solutionToNum = (exp, n) => {
             if (!exp) return undefined
-            
-            const n = Math.max(...(compactify(exp).data().map(x => isVal(x) ? x : x.exp())))
             const bitarray = []
             compactify(exp).data().forEach(x => {
                 if (isVal(x)) {
-                    bitarray[n - x + 1] = 1
+                    bitarray[x - 1] = 1
                 }
                 if (isNotVal(x)) {
-                    bitarray[n - x.exp() + 1] = 0
+                    bitarray[x.exp() - 1] = 0
                 }
             })
 
@@ -263,8 +262,6 @@
             //console.log(compactify(exp).data())
             return parseInt(str, 2)
         }
-        
-        
 
         const eqArrays = (arr1, arr2) => {  
             return and(...arr1.map((x, i) => not(xor(x, arr2[i]))))
@@ -757,7 +754,6 @@
 
             if (mm.hit) {
                 if (mm.value !== undefined) {
-                    if (exp.op && exp.op !== 'not' && !posPrefix.includes(exp.id)) posPrefix.push(exp.id) //todo do we need this at all?
                     for (let v of mm.value.values) {
                         yield v
                     }
