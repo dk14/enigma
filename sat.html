@@ -61,29 +61,46 @@
             
                 let parsed = defaultv
 
-                text.addEventListener('input', async (e) => {
+                text.addEventListener('keydown', async (e) => {
+                    text.style.color = "grey"
+                })
+
+                const oninput = async (e) => {
                     text.style.height = text.scrollHeight + 'px'
 
                     try {
-                        parsed = JSON.parse(e.target.value)
+                        text.style.color = "grey"
+                        parsed = JSON.parse(text.value)
                     } catch (e) {
                         text.style.color = "red"
                         throw e
                     }
                     text.style.color = color
-                })
+                }
+
+                text.addEventListener('input', oninput)
 
                 btn.addEventListener('click', async (e) => {
                     btn.style.display = 'none'
 
                     try {
+                        text.style.color = "grey"
+                        parsed = JSON.parse(text.value)
+                        const cancel = setInterval(oninput, 100)
                         await handler(parsed)
-                    } finally {
+                        clearInterval(cancel)
 
+                    } catch(e) {
+                        text.style.color = "red"
+                        btn.style.display = 'block'
+                        throw e
+                    } finally {
+                        btn.style.display = 'block'
+                        text.style.color = color
+                        await oninput()
                     }
 
-                    btn.style.display = 'block'
-                    text.style.color = color
+                    
                 })
             }
 
@@ -135,58 +152,64 @@
             (a.rank !== b.rank) ? (a.rank - b.rank) : (
                 (risk(a) !== risk(b)) ? (risk(a) - risk(b)) : (
                     (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (
-                        a.xhash - b.xhash)))
+                
+                    a.xhash - b.xhash)))
 
-        const and = (...arr) => {
-            if (!globalCtx.counter) globalCtx.counter = 0
-            globalCtx.counter++
-            return {
-                op: 'and',
-                data: () => arr.sort((a, b) => order(b, a)),
-                id: globalCtx.counter,
-                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
-                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
-                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
-                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
-                xhash: arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
+        const collapse = (exp) => {
+            if (!exp.op) return exp
+
+            if (exp.op === 'or') {
+                if (exp.data().some(x => x.constant && x.constant === 1)) {
+                    return {...exp, data: () => [one()], constant: 1}
+                } else return exp 
             }
+
+            if (exp.op === 'and') {
+                if (exp.data().some(x => x.constant && x.constant === 0)) {
+                    return {...exp, data: () => [zero()], constant: 0}
+                } else return exp
+            }
+
+            if (exp.op === 'or' && exp.data().every(x => x.constant && x.constant === 0)) return {...exp, data: () => zero(), constant: 0}
+            if (exp.op === 'and' && exp.data().every(x => x.constant && x.constant === 1)) return {...exp, data: () => one(), constant: 1}
+
+            if (exp.exp && exp.exp().exp) {
+                return collapse(exp.exp().exp())
+            }
+         
+            return exp
         }
 
-        const or = (...arr) => {
-            if (!globalCtx.counter) globalCtx.counter = 0
-            globalCtx.counter++
-            return {
-                op: 'or',
-                data:() => arr.sort(order),
-                id: globalCtx.counter,
-                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
-                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
-                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
-                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
-                xhash: arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
+        
+
+        const constants = (exp) => {
+            if (!exp.op || (exp.exp && !exp.exp().op)) return exp
+
+            if (exp.op === 'not') {
+                if (exp.exp().constant) {
+                    return {...exp, constant: exp.exp().constant === 1 ? 0 : 1}
+                } else return exp
             }
-        }
+             
 
-        const not = (exp) => {
-            if (!globalCtx.counter) globalCtx.counter = 0
-            globalCtx.counter++
-            return {
-                op: 'not',
-                exp: () => exp,
-                id: globalCtx.counter,
-                rank: (exp.rank ?? 0) + 1,
-                maxwideness: exp.maxwideness ?? 0,
-                pos: exp.neg,
-                neg: exp.pos,
-                xhash: exp.xhash ^ seed
+            const data = exp.data()
+            const op = exp.op
+
+            const pos = new Set(data.filter(x => !x.op))
+            const neg = new Set(data.filter(x => x.op === 'not' && x.exp().op === undefined))
+
+            if (pos.intersection(neg).length > 0) {
+                if (op === 'and') {
+                    return { ...exp, constant: 0}
+                } else if (op === 'or') {
+                    return { ...exp, constant: 1}
+                }
             }
+
+            return exp
+            
+
         }
-
-
-
-    </script>
-    <script>
-        // High-level DSL for algorithms
 
         const one = (templateVar = 1) => {
             return or(templateVar, not(templateVar))
@@ -195,6 +218,190 @@
         const zero = (templateVar = 1) => {
             return and(templateVar, not(templateVar))
         }
+
+        const and = (...arr) => {
+            if (!globalCtx.counter) globalCtx.counter = 0
+            globalCtx.counter++
+            return collapse(constants({
+                op: 'and',
+                data: () => arr.sort((a, b) => order(b, a)),
+                id: globalCtx.counter,
+                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
+                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
+                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
+                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
+            }))
+        }
+
+        const or = (...arr) => {
+            if (!globalCtx.counter) globalCtx.counter = 0
+            globalCtx.counter++
+            return collapse(constants({
+                op: 'or',
+                data: () => arr.sort(order),
+                id: globalCtx.counter,
+                rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
+                maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
+                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
+                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? (a.id ?? a)) ^ (b.xhash ?? (b.id ?? b)))
+            }))
+        }
+
+        const not = (exp) => {
+            if (!globalCtx.counter) globalCtx.counter = 0
+            globalCtx.counter++
+            return collapse(constants({
+                op: 'not',
+                exp: () => exp,
+                id: globalCtx.counter,
+                rank: (exp.rank ?? 0) + 1,
+                maxwideness: exp.maxwideness ?? 0,
+                pos: exp.neg,
+                neg: exp.pos,
+                xhash: (exp.xhash ?? (exp.id ?? exp) ^ seed)
+            }))
+        }
+
+
+
+    </script>
+    <script>
+
+        //EXTRAS: semantical optimisation
+
+        const compactify = (exp) => {
+
+            if (exp.op === 'not' && exp.exp().op === undefined) return exp
+            if (!exp.op) return exp   
+            if (exp.op === 'not') return {...exp, exp: compactify(exp.exp())}
+
+            const predicate = subexp => subexp.op === exp.op && subexp.data !== undefined 
+            
+            return {
+                ...exp,
+                data: () => exp.data().map(subexp => predicate(subexp) ? compactify(subexp).data() : compactify(subexp)).flat()
+            }
+
+
+            return exp
+        }
+        
+        function dedupById(list, idFunction, eqFunction) {
+            if (!eqFunction) eqFunction = (a, b) => idFunction(a) === idFunction(b)
+
+            const seenIds = new Map();
+            const result = [];
+
+            for (const element of list) {
+                const id = idFunction(element);
+                if (!seenIds.has(id) || !eqFunction(element, seenIds.get(id))) {
+                    seenIds.set(id, element);
+                    result.push(element);
+                }
+            }
+
+            return result;
+        }
+
+        const enumerateNodes = (exp, seen = new Map())  => {
+            if (seen.has(exp.id ?? exp)) return seen
+            seen.set(exp.id ?? exp)
+
+            if (!exp.data) {
+                seen.set(exp.exp ? exp.exp().id : exp, )
+                return seen
+            }
+
+            exp.data().forEach(x => enumerateNodes(x, seen))
+
+            return seen
+        }
+
+        const semanticalEq = (a, b, assumeFixpoint = (x, y) => false, seen = new Map(), collapseSeen = new Map()) => {
+            const key = `${a.id},${b.id}`
+            if (seen.has(key)) return seen.get(key)
+
+            a = collapse(a, true, collapseSeen)
+            b = collapse(b, true, collapseSeen)
+
+            a = compactify(a)
+            b = compactify(b)
+            
+            if (a.xhash !== b.xhash) return false
+            if (a.id === b.id) return true
+
+            if (a.data().length === 0 && b.data().length === 0) return true
+
+            if (a.data().length === 0 ) return false
+            if (b.data().length === 0 ) return false
+
+            const compare = (a, b) => (a, b) => assumeFixpoint(a, b, seen) || nodeSemanticalEq(a, b, seen, collapseSeen)
+
+            const aUnique = dedupById(a.data(), x => x.xhash ?? x, compare)
+            const bUnique = dedupById(b.data(), x => x.xhash ?? x, compare)
+
+            if (aUnique.length !== bUnique.length) return false
+
+            const sorter = (x,y) => (x.xhash !== y.xhash) ? x.xhash - y.xhash : x.id - y.id
+            const aSorted = aUnique.sort(sorter)
+            const bSorted = bUnique.sort(sorter)
+            
+
+            for (const i = 0; i < aSorted.length; i++) {
+                if (!compare(aSorted[i], bSorted[i])) return false
+            }
+
+            return true
+
+        }
+
+        const removeEquivalencces = exp => {
+            const nodes = enumerateNodes(exp)
+            const equiv = []
+            for (a of nodes) {
+                for (b of nodes) {
+                    if (semanticalEq(a, b)) equiv.push([a, b])
+                }
+            }
+
+            equiv.sort((a, b) => a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1])
+
+            //collapse transitivity, infer rewrite rules
+
+            //apply rewrite rules delayed recursive to exp
+
+        }
+
+
+
+        function* findFixpoints(exp) {
+            const nodes = enumerateNodes(exp).sort(order)
+
+            //assume a boundary of lowest rank nodes
+
+            //group nodes by relative-rank from boundary or leafs (if boundary not reachable)
+
+            //find such three relative-ranks, where amount of nodes is equal, or  make assumption about capturing
+
+            //sort by node-id
+
+            //assume loswest and second-lowest relative-rank are fixpoint to highest
+
+            //compare highest-rank to lowest rank under semantical equality
+
+            //assign them same rid for corresponding fixpoints. Use rid to cut-off early
+
+            //yield new nodes
+
+            //repeat withhighest rank as a new boundary or assume another boundary
+
+        }
+
+    </script>
+    <script>
+        // High-level DSL for algorithms
 
         const xor = (a, b) => {
             return or(and(a, not(b)), and(not(a), b))
@@ -241,9 +448,8 @@
         }
 
 
-        const solutionToNum = (exp, l) => {
+        const solutionToNum = (exp) => {
             if (!exp) return undefined
-            
             const n = Math.max(...(compactify(exp).data().map(x => isVal(x) ? x : x.exp())))
             const bitarray = []
             compactify(exp).data().forEach(x => {
@@ -264,7 +470,6 @@
             //console.log(compactify(exp).data())
             return parseInt(str, 2)
         }
-        
 
         const eqArrays = (arr1, arr2) => {  
             return and(...arr1.map((x, i) => not(xor(x, arr2[i]))))
@@ -374,26 +579,6 @@
         }
     }
 
-    const replayResult = (res, pos, neg) => {
-        if (res === undefined) return
-        if (!res.op) {
-            if (!pos.includes(res)) pos.push(res)
-            return
-        }
-        if (res.op === 'not') {
-            const v = res.exp()
-            if (!neg.includes(v)) neg.push(v)
-            return
-        }
-        if (res.op === 'and') {
-            res.data().forEach(x => replayResult(x, pos, neg))
-            return
-        }
-        // or-node as a result: don't recurse, just mark the node itself
-        if (!pos.includes(res.id)) pos.push(res.id)
-    }
-
- 
     </script>
     <script>
         //streams
@@ -477,29 +662,10 @@
             }
         };
 
-        // function* empty(){}
-        //function* something(){return 5; yield 6}
-        //console.log(unwrap(() => empty()))
-        //console.log(unwrap(() => something()))
 
-        function dedupById(list, idFunction) {
-            const seenIds = new Set();
-            const result = [];
-
-            for (const element of list) {
-                const id = idFunction(element);
-                if (!seenIds.has(id)) {
-                    seenIds.add(id);
-                    result.push(element);
-                }
-            }
-
-            return result;
-        }
+        
     </script>
     <script>
-    
-    //todo genvar wrapper for recursive ids, to match them in memoization
 
         const syntheticNot = exp => {
             return {
@@ -531,7 +697,7 @@
             }
         }
 
-         const denot = (exp) => {  //TODO: negation bug
+         const denot = (exp) => {
             if (exp.negative !== undefined && (exp.op === 'or' || exp.op === 'and')) throw "only synthetic NOT allowed"
             
 
@@ -540,7 +706,6 @@
                 if (!exp.synthetic) throw "only synthetic should be here"
                 if (!exp.negative) throw "only synthetic NOT allowed"
 
-                //todo fix negation
             }
 
             if (exp.op === 'not') {
@@ -580,87 +745,6 @@
                 
             }
         }
-        
-
-        const compactify = (exp) => {
-
-            const collapseOr = (exp) => {
-                if (exp.op !== 'or') return undefined
-
-                let modified = false
-               
-            
-                const res = exp.data().map(x => {
-                    if (x.op === 'or') {
-                        modified = true
-                        return x.data()
-                    }
-                    return x
-                }).flat()
-
-                if (!modified) return undefined
-
-                return {
-                    negative: exp.negative,
-                    id: exp.id,
-                    op: 'or',
-                    data: () => res
-                }
-            }
-
-            const collapseAnd = (exp) => {
-                if (exp.op !== 'and') return undefined
-
-                let modified = false
-
-                const res = exp.data().map(x => {
-
-                    if (x.op === 'and') {
-                        modified = true
-                        return x.data()
-                    }
-                    return x
-                }).flat()
-
-                if (!modified) return undefined
-
-                return {
-                    negative: exp.negative,
-                    id: exp.id,
-                    op: 'and',
-                    data: () => res
-                }
-            }
-
-            let acc = exp
-            let modified = false
-            while (true) {
-                const res = collapseAnd(acc) ?? collapseOr(acc)
-                if (res !== undefined) {
-                    modified = true
-                    acc = res
-                } else break
-            }
-
-            if (modified && exp.data) {
-                return {
-                    id: exp.id,
-                    op: exp.op,
-                    negative: exp.negative,
-                    data: () => [...(acc.data())]
-                }
-            }
-
-            if (exp.op === 'not' && exp.exp().op !== undefined) {
-                return exp
-            }
-
-            
-            if (exp.op) {
-                return exp
-            }
-            return exp
-        }
 
         const isVal = exp => !exp.op
         
@@ -696,14 +780,6 @@
         const contradicts = (exp, pos, neg) => (isGenNotVal(exp) && pos.includes(getid(exp))) || (isGenVal(exp) && neg.includes(getid(exp)))
 
         const limit = 10000000
-
-        const anyContradicts = (list, pos, neg) => {
-            for (let x of res) {
-                if (contradicts(x, tryOuterAndPositive, tryOuterAndNegative)) return false
-                if (isGenVal(x)) addPos(tryOuterAndPositive, x) 
-                else if (isGenNotVal(x)) addNeg(tryOuterAndNegative, x)
-            }
-        }
 
         const solve = async (exp) => {
             const res = (await solveG(exp, [], [], undefined, 0).next())
@@ -867,7 +943,7 @@
                         yield accFinit
                     })()
 
-                    if (!globalCtx.disabelGenVal && globalCtx.stepOver) {
+                    if (!globalCtx.disabelGenVal && globalCtx.stepOver2) {
                         let j = 0
                         for (let x of toSolve.map((or, j) => or.data()[positions[j]-1])) {
 
@@ -1099,7 +1175,7 @@
     <script>
     (async () => {
         const greeting = p()
-        greeting("lazy-DAG-DNF SAT solver", "pink")
+        greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit]", "pink")
 
 
         const solveTest = p()
@@ -1869,7 +1945,8 @@ const testSha = async () => {
         rounds: 2,
         bits: 2,
         toy: true,
-        output: 'xxx0xxxx'
+        output: 'xxx0xxxx',
+        stepOver: false
     }
 
 
@@ -1920,6 +1997,8 @@ const testSha = async () => {
             
             globalCtx.disabelGenVal = false
 
+            if (cfg.stepOver) globalCtx.stepOver = true
+
             const greet = `sha8 solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
 
             shaout(greet, "pink")
@@ -1938,6 +2017,10 @@ const testSha = async () => {
             if (res === undefined) {
                 console.log("UNSAT!")
                 let found = false
+                await new Promise(r => setTimeout(r, 10))
+                shaout(`${greet} verifying UNSAT... `, "pink")
+                await new Promise(r => setTimeout(r, 10))
+
                 for (let num = 0; num<=255; num++) {
                     if(evaluate(exp, numberToInput(num))) {
                         shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "red")
@@ -1946,11 +2029,11 @@ const testSha = async () => {
                     }
                 }
 
-                if (!found) shaout(`${greet} UNSAT!`, "yellow")
+                if (!found) shaout(`${greet} UNSAT! ${globalCtx.ticks} ticks`, "yellow")
 
             } else {
                 const ev = evaluate(exp, numberToInput(solutionToNum(res)));
-                shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}`, ev ? "yellow" : "red")
+                shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}; ${globalCtx.ticks} ticks`, ev ? "yellow" : "red")
             }
             
 
