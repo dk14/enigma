@@ -94,6 +94,10 @@ If we consider physical limitations on human thinking and computation together w
 >> 
 >> It is WIP and we encourage to take current results as inspiration for future work. White-hat aspect of Doomsday Explorer Protocol additionally gives ethical assurances for experienced security researchers, since the protocol is compatible with Enigma - Enigma is NOT a doomsday device, ignorance is. Even in current PoC state, Enigma can output quite big numbers - so it is ready to integrate to the protocol if/when the project receives proper competent public attention and lifts off.
 >>
+----
+# SAT-solver for Enigma
+
+>>
 > `sat.html` and `dlp.html` contain initial drafts for fast SAT and DLP solvers - e.g. for PoW-mining and direct inversion of public keys. **Legal note: it is only allowed to use sha-solvers for mining or pre-image attack on known random hash (not on secret pre-image), same for DLP: either known public "secret" or "bounty wallets" (declared by users) in upcoming Explorer Network.** Be careful improving/fixing this SAT solver: it is not trivial DDLP, not heuristic Z3 - it is novel and more powerful approach "lazy DNF solver on DAG with rank-order and memoization", it currently solves sha8 toy 8 rounds 4 bits within reasonable time (bt correctness needs to fix trivial parity bug), estimated as poly-k (tentative proofs, utilizing the fact that SAT is only NP-hard for curcuits that are either Np-hard to generate or evaluate), divide and conquer for rounds. It does not make any assumptions about variables (it simply cut-offs contradictions early for divide-and-conquer, no "clause learning" needed), so does not care scheduling throwbacks and confusion, unlike DDLP/SMT. It will be core solver for Enigma's total order, it is fast-fail like SMTs, so can be used for static analysis. **It is legal to fix and improve this solver, if you catious researcher - you can simply mine a block for "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" address of the "doomsday explorer" project's fund as a safe public demo.** Doomsday website is wrapped in memes and non-sense specifically to amortise social impact of such demonstrations. **Spamming bitcoin network with multitutude of blocks is illegal though**, and for demo to be safe, "reasonable doubt" has to be introduced - block should be submitted within artificially delayed time rather than near-instantly. Note: Private disclosures do not apply to public wide-use algorithm (eg NIST is public org, not private firm - secretly sharing full solver with them, would make no sense to them).
 
 
@@ -101,6 +105,14 @@ If we consider physical limitations on human thinking and computation together w
 
 SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 
+> It scales linearly on amount of input bits (variables to solve for) and amount of rounds (how deep is DAG). Together, worst complexity is approx cubic to amount of nodes in DAG. Achieved by lazy-DNF solving (instead of heuristics; **literally algorithm is just lazy delayed memoized ordered reduction of DAG to DNF**) and order of scan that avoids jumping to next round when contradiction might throw-back to previous. No "clause learning", repetitive pattern in DAG are ignored for now - algorithm for automatic fixpoint-inference is drafted (to avoid explicit bitvector hints).
+> Due to poly-k complexity, it is faster than Microsoft Z3, in terms of pure-asymptotic. Can be made faster literally.
+>> Solver can be used as fast-search for ATP canonical cases (the type that proves general theorem by finding set of inputs that lead to 100% coverage of program representing such theorem).
+>> Or for general IRL-problem applications, to find "how" (fitting plan of action) when you know "what" (goal and constrains)
+>> Poly-k time is still is quite slow: 10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) for sha256 is ~2years to find pre-image. Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though.
+
+
+----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project, how do we (digidoom.org) interact with informal public?
 
 A: Safe public demonstration needs “expensive crazy hype” around it, so no one would believe it at first. it gives time for orgs and users to migrate.
