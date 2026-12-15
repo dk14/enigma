@@ -108,9 +108,12 @@ SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 > It scales linearly on amount of input bits (variables to solve for) and amount of rounds (how deep is DAG). Together, worst complexity is approx cubic to amount of nodes in DAG. Achieved by lazy-DNF solving (instead of heuristics; **literally algorithm is just lazy delayed memoized ordered reduction of DAG to DNF**) and order of scan that avoids jumping to next round when contradiction might throw-back to previous. No "clause learning", repetitive pattern in DAG are ignored for now - algorithm for automatic fixpoint-inference is drafted (to avoid explicit bitvector hints).
 > Due to poly-k complexity, it is faster than Microsoft Z3, in terms of pure-asymptotic. Can be made faster literally.
 >> Solver can be used as fast-search for ATP canonical cases (the type that proves general theorem by finding set of inputs that lead to 100% coverage of program representing such theorem).
+>> 
 >> Or for general IRL-problem applications, to find "how" (fitting plan of action) when you know "what" (goal and constrains)
+>> 
 >> Poly-k time is still is quite slow: 10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) for sha256 is ~2years to find pre-image. Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though.
-> Benchmark: 2-bit, rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear. While solvers on the market go exponential in worst-case.
+>> 
+> **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear. While solvers on the market go exponential in worst-case.
 
 ----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project, how do we (digidoom.org) interact with informal public?
