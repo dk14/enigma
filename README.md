@@ -113,10 +113,11 @@ SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 >> 
 >> Poly-k time is still quite slow: ~10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, real sha-256 linear average 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) would be ~ 70,000,000 iters for sha256 is ~2years to find one pre-image with js-version (and worst case is 10^15 iters). Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though. More advanced versions cannot be published for security reasons. This demoes poly - good enough.
 >> 
-> **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear. While solvers on the market go exponential in worst-case.
+> **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear.
+>> While solvers on the market (eg Z3) go exponential worst-case on cryptographic algorithms (and even for business applications), as good as brute-force: fast-fail is just brute-force finding password faster than full exp-case.
 
 ----
-Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project, how do we (digidoom.org) interact with informal public?
+Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
 
 A: Safe public demonstration needs “expensive crazy hype” around it, so no one would believe it at first. it gives time for orgs and users to migrate.
 
