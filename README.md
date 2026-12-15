@@ -4,7 +4,7 @@ This repo contains Enigma webapp demonstrating enumeration of all possible termi
 
 Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete 
 
-> proven in chats - since trivial proof: abstract machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express turing interpreter using that bound as a limit for steps.
+> proven in chats - since trivial proof: abstract 'inc/dec/jmpnz'-machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express 'inc/dec/jmpnz'-machine interpreter using that bound as a limit for steps.
 
 Static termination check: DAG means terminating program.
 
