@@ -504,21 +504,27 @@
         return id + pol + '|' + (exp.op ?? "v") + (exp.synthetic ? "synthetic" : "") + "|" + [...pos].filter(x => globalCtx.leafs.has(x)).sort((a,b)=>a-b).join(',') + '|' + [...neg].filter(x => globalCtx.leafs.has(x)).sort((a,b)=>a-b).join(',') + '|' + k
     }
 
+    const makeGenPrefixKey = (posPrefix, negPrefix) => `${posPrefix.join(",")} || ${negPrefix.join(",")}`
+
     const recoverGenPrefix = (stored, posPrefix, negPrefix) => {
-        if (stored === UNDEF) return stored
+        if (stored === UNDEF) return undefined
+        return stored
 
-        return stored.values.map(v => {
-            const matchingPrefix = v.prefixes.find(p => 
-            p.posPrefix.every(x => posPrefix.includes(x)) && p.posPrefix.length === posPrefix.length && p.negPrefix.every(x => negPrefix.includes(x)) && p.negPrefix.length === negPrefix.length)
-        
-            if (!matchingPrefix) return v
+        return {
+            ...stored,
+            values: Object.fromEntries(Object.entries(stored.values).map(entry => {
+                const [k, v] = entry
+                const matchingPrefix = v.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix))
 
-            return {
-                result: v.result,
-                pos: matchingPrefix.posout,
-                neg: matchingPrefix.negout,
-            }
-        })
+                if (!matchingPrefix) return v
+
+                return [k, {
+                    result: v.result,
+                    pos: matchingPrefix.posout,
+                    neg: matchingPrefix.negout,
+                }]
+            }))
+        }
 
         
     }
@@ -538,7 +544,7 @@
                 globalCtx.hits++
 
                 // todo: dead-code in recover, genvar context is ignored
-                return { hit: true, value: recoverGenPrefix(stored, posPrefix, negPrefix) === UNDEF ? undefined : stored };
+                return { hit: true, value: globalCtx.enableGenvalRecovery ? recoverGenPrefix(stored, posPrefix, negPrefix) : (stored === UNDEF ? undefined : stored) };
             } else {
                 return { hit: false };
             }
@@ -556,6 +562,8 @@
         return globalCtx.memoStop
     }
 
+
+
     const memoize = (exp, posPrefix, negPrefix, k, result) => {
         if (globalCtx.nomemo || memolimit()) return result
         if (!globalCtx.memo) globalCtx.memo = {}
@@ -564,7 +572,10 @@
             if (globalCtx.memo[key]) throw "collision!!"
             globalCtx.memo[key] = UNDEF
         } else {
-            result.prefixes = [{posPrefix, negPrefix, posout: result.pos, negout: result.neg}]
+            result.prefixes = new Map()
+            const fullNewPrefix = {posout: [...result.pos], negout: [...result.neg]}
+            if (globalCtx.enableGenvalRecovery) result.prefixes.set(makeGenPrefixKey(posPrefix, negPrefix), fullNewPrefix)
+
             result.pos = result.pos.filter(x => globalCtx.leafs.has(x))
             result.neg = result.neg.filter(x => globalCtx.leafs.has(x))
 
@@ -572,11 +583,19 @@
                 globalCtx.memo[key] = { done: false, values: [ result ] }
             } else {
                 if (!globalCtx.memo[key].done) {
-                    const same = globalCtx.memo[key].values.find(x => (x.count ?? 0) === (result.count ?? 1))
+                    const same = globalCtx.memo[key].values[result.count]
                     if (same) {
-                        same.prefixes = [...same.prefixes, ...result.prefixes]
+                        if (globalCtx.enableGenvalRecovery)  {
+                             if (same.prefixes === undefined) throw "no init for map"
+                            //if (same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix)) && JSON.stringify(same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix))) !== JSON.stringify(fullNewPrefix)) throw `genval recovery collision! prefix: ${makeGenPrefixKey(posPrefix, negPrefix)} ; candidates: ${JSON.stringify(same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix)))} ${JSON.stringify(fullNewPrefix)}`
+                            same.prefixes.set(makeGenPrefixKey(posPrefix, negPrefix), fullNewPrefix) 
+
+                        }
+                       
                     } else {
-                        globalCtx.memo[key] = { done: false, values: [...globalCtx.memo[key].values, result]}
+                        if (!globalCtx.memo[key].values) globalCtx.memo[key].values = {}
+                        globalCtx.memo[key].done = false
+                        globalCtx.memo[key].values[result.count] = result
                     }
                 }   
             }
@@ -862,7 +881,7 @@
 
             if (mm.hit) {
                 if (mm.value !== undefined) {
-                    for (let v of mm.value.values) yield v
+                    for (let v of Object.values(mm.value.values)) yield v
                     return
                 } else {
                     return
@@ -1992,7 +2011,8 @@ const testSha = async () => {
         output: 'xxx0xxxx',
         stepOver: false,
         reportRate: 10000,
-        memolimit: -1
+        memolimit: -1,
+        extraContext: {}
     }
 
 
@@ -2051,6 +2071,10 @@ const testSha = async () => {
             globalCtx.reportRate = cfg.reportRate
 
             globalCtx.memolimit = cfg.memolimit === -1 ? undefined : cfg.memolimit
+
+            globalCtx.enableGenvalRecovery = cfg.enableGenvalRecovery
+
+            for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
 
             if (cfg.stepOver) globalCtx.stepOver = true
 
