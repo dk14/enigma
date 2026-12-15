@@ -111,7 +111,7 @@ SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 >> 
 >> Or for general IRL-problem applications, to find "how" (fitting plan of action) when you know "what" (goal and constrains)
 >> 
->> Poly-k time is still is quite slow: 10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) for sha256 is ~2years to find pre-image. Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though.
+>> Poly-k time is still quite slow: ~10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, real sha-256 linear average 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) would be ~ 70,000,000 iters for sha256 is ~2years to find one pre-image with js-version (and worst case is 10^15 iters). Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though. More advanced versions cannot be published for security reasons. This demoes poly - good enough.
 >> 
 > **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear. While solvers on the market go exponential in worst-case.
 
