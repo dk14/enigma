@@ -13,7 +13,7 @@
             }
         }
 
-        const input = (defaultv, color = 'green', rows = 5, btntext = 'SOLVE') => {
+        const input = (defaultv, interrupt, color = 'green', rows = 5, btntext = 'SOLVE', btn2text = 'CANCEL') => {
             return async (handler) => {
                 const text = document.createElement('textarea')
                 text.value = JSON.stringify(defaultv, null, 2)
@@ -26,7 +26,7 @@
                 text.style.overflow = 'hidden'
                 text.style.resize = 'none'
                 text.style.display = 'block'
-                text.style.minHeight = '140px'
+                text.style.minHeight = '150px'
                 text.style.boxSizing = 'border-box'
 
                 text.style.height = text.scrollHeight + 'px'
@@ -54,10 +54,25 @@
                 div.appendChild(btn)
                 document.body.appendChild(div)
 
-                btn.style.display = 'none'
-                await handler(defaultv)
-                btn.style.display = 'block'
+                //--------------
 
+                const btn2 = document.createElement('btn')
+                btn2.textContent = btn2text
+               
+                btn2.style.display = 'none'
+                btn2.style.backgroundColor = 'black'
+                btn2.style.color = "red"
+                btn2.style.border = `2px solid red`
+                btn2.style.outline = 'none'
+                btn2.style.textAlign = 'center'
+
+
+
+                
+                btn2.style.boxSizing = 'border-box'
+                btn2.style.width = "100 px"
+
+                div.appendChild(btn2)
             
                 let parsed = defaultv
 
@@ -80,14 +95,16 @@
 
                 text.addEventListener('input', oninput)
 
-                btn.addEventListener('click', async (e) => {
+                const action = async () => {
                     btn.style.display = 'none'
 
                     try {
                         text.style.color = "grey"
                         parsed = JSON.parse(text.value)
                         const cancel = setInterval(oninput, 100)
+                        if (interrupt) btn2.style.display = 'block'
                         await handler(parsed)
+                        if (interrupt) btn2.style.display = 'none'
                         clearInterval(cancel)
 
                     } catch(e) {
@@ -101,7 +118,13 @@
                     }
 
                     
-                })
+                }
+
+                btn.addEventListener('click', action)
+
+                if (interrupt) btn2.addEventListener('click', interrupt)
+
+                await action()
             }
 
         }
@@ -139,23 +162,28 @@
             return ctx.counter
         }
         
-        //todo accumulate rank, tentative contradictions (and prune static ones), wideness, xhash
-        //todo sort AND in reverse order (asking for contradiction), OR in forward order (avoiding contradictions)
-        //todo use them to match prefixes losely in memoization
+        //todo ancestory tracking
 
+    
+        const ancestoryRank = (exp) => {
+            const commonPath = (exp.posPath ?? new Set()).intersection(exp.negPath ?? new Set())
+            return ((exp.posPath ?? new Set()).size + (exp.negPath ?? new Set()).size - commonPath.size)
+        }
+
+        const risk2 = x => [...(x.pos ?? new Set()).intersection(x.neg ?? new Set())].map(ancestoryRank).reduce((a,b)=>a+b,0)
 
         const risk = x => (x.pos ?? new Set()).intersection(x.neg ?? new Set()).size
 
-        const seed = 0
+        const seed = 23543643
 
         const order = (a, b) => 
             (a.rank !== b.rank) ? (a.rank - b.rank) : (
                 (risk(a) !== risk(b)) ? (risk(a) - risk(b)) : (
-                    (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (
-                
-                    a.xhash - b.xhash)))
+                    (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (a.xhash - b.xhash)))
 
         const collapse = (exp) => {
+
+            if (globalCtx.disableConstants) return exp
             if (!exp.op) return exp
 
             if (exp.op === 'or') {
@@ -183,6 +211,7 @@
         
 
         const constants = (exp) => {
+            if (globalCtx.disableConstants) return exp
             if (!exp.op || (exp.exp && !exp.exp().op)) return exp
 
             if (exp.op === 'not') {
@@ -219,34 +248,58 @@
             return and(templateVar, not(templateVar))
         }
 
+        //todo make Map for pos and neg
+
         const and = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
-            return collapse(constants({
+
+            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
+            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
+
+            const sorted = arr.sort((a, b) => order(b, a))
+
+            const self = collapse(constants({
                 op: 'and',
-                data: () => arr.sort((a, b) => order(b, a)),
+                data: () => sorted,
                 id: globalCtx.counter,
                 rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
                 maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
-                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
-                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                pos,
+                neg,
                 xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
             }))
+
+            const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
+            const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
+
+            return {...self, posPath, negPath}
         }
 
         const or = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
-            return collapse(constants({
+
+            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
+            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
+
+            const sorted = arr.sort((a, b) => order(a, b))
+
+            const self = collapse(constants({
                 op: 'or',
-                data: () => arr.sort(order),
+                data: () => sorted,
                 id: globalCtx.counter,
                 rank: Math.max(...(arr.map(x => x.rank ?? 0))) + 1,
                 maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
-                pos: new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')]),
-                neg: new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')]),
+                pos,
+                neg,
                 xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? (a.id ?? a)) ^ (b.xhash ?? (b.id ?? b)))
             }))
+
+            const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
+            const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
+
+            return {...self, posPath, negPath}
         }
 
         const not = (exp) => {
@@ -260,6 +313,8 @@
                 maxwideness: exp.maxwideness ?? 0,
                 pos: exp.neg,
                 neg: exp.pos,
+                posPath: exp.negPath,
+                negPath: exp.posPath,
                 xhash: (exp.xhash ?? (exp.id ?? exp) ^ seed)
             }))
         }
@@ -357,48 +412,6 @@
 
         }
 
-        const removeEquivalencces = exp => {
-            const nodes = enumerateNodes(exp)
-            const equiv = []
-            for (a of nodes) {
-                for (b of nodes) {
-                    if (semanticalEq(a, b)) equiv.push([a, b])
-                }
-            }
-
-            equiv.sort((a, b) => a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1])
-
-            //collapse transitivity, infer rewrite rules
-
-            //apply rewrite rules delayed recursive to exp
-
-        }
-
-
-
-        function* findFixpoints(exp) {
-            const nodes = enumerateNodes(exp).sort(order)
-
-            //assume a boundary of lowest rank nodes
-
-            //group nodes by relative-rank from boundary or leafs (if boundary not reachable)
-
-            //find such three relative-ranks, where amount of nodes is equal, or  make assumption about capturing
-
-            //sort by node-id
-
-            //assume loswest and second-lowest relative-rank are fixpoint to highest
-
-            //compare highest-rank to lowest rank under semantical equality
-
-            //assign them same rid for corresponding fixpoints. Use rid to cut-off early
-
-            //yield new nodes
-
-            //repeat withhighest rank as a new boundary or assume another boundary
-
-        }
-
     </script>
     <script>
         // High-level DSL for algorithms
@@ -468,7 +481,8 @@
             }
             const str = bitarray.map(x => x.toString()).join('')
             //console.log(compactify(exp).data())
-            return parseInt(str, 2)
+            const res = parseInt(str, 2)
+            return res.toString() === 'NaN' ? show(exp) : res
         }
 
         const eqArrays = (arr1, arr2) => {  
@@ -534,8 +548,16 @@
         return { hit: false };
     };
 
+
+    const memolimit = () => {
+        if (globalCtx.memo && globalCtx.memolimit && globalCtx.ticks % (globalCtx.reportRate ?? 1000) === 0 && Object.keys(globalCtx.memo).length > globalCtx.memolimit) {
+            globalCtx.memoStop = true
+        }
+        return globalCtx.memoStop
+    }
+
     const memoize = (exp, posPrefix, negPrefix, k, result) => {
-        if (globalCtx.nomemo) return result
+        if (globalCtx.nomemo || memolimit()) return result
         if (!globalCtx.memo) globalCtx.memo = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (result === undefined) {
@@ -564,6 +586,7 @@
 
 
     const startMemoize = (exp, posPrefix, negPrefix, k) => {
+        if (globalCtx.nomemo || memolimit()) return
         if (!globalCtx.memo) globalCtx.memo = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (globalCtx.memo[key]) {
@@ -572,6 +595,7 @@
     }
 
     const finishMemoize = (exp, posPrefix, negPrefix, k) => {
+        if (globalCtx.nomemo || memolimit()) return
         if (!globalCtx.memo) globalCtx.memo = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (globalCtx.memo[key]) {
@@ -784,12 +808,16 @@
         const solve = async (exp) => {
             const res = (await solveG(exp, [], [], undefined, 0).next())
             await progressStats()
-            return res.value?.result
+            const result = res.value?.result
+            if (!result && !res.done) throw "undefined is partial!"
+
+            return result
         }
         
         const progress = p()
 
         const progressStats = async () => {
+                if (globalCtx.interrupt) throw "interrupted!"
                 progress(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`)
                 await new Promise(r => setTimeout(r, 0))
         }
@@ -797,7 +825,7 @@
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
             globalCtx.ticks++
 
-            if (globalCtx.ticks % 100 === 0) {
+            if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0) {
                 await progressStats()
             }
 
@@ -824,18 +852,17 @@
             if (!globalCtx.cutoffs) globalCtx.cutoffs = 0
             
             await progressTicks(posPrefix, negPrefix, k, nesting)
-            //if (globalCtx.memo && globalCtx.memo.length > 1000) globalCtx.memo = {}
 
             const snapPos = [...posPrefix]
             const snapNeg = [...negPrefix]
+
+            
             
             const mm = memoized(exp, snapPos, snapNeg, k)
 
             if (mm.hit) {
                 if (mm.value !== undefined) {
-                    for (let v of mm.value.values) {
-                        yield v
-                    }
+                    for (let v of mm.value.values) yield v
                     return
                 } else {
                     return
@@ -850,12 +877,7 @@
                     return undefined
                 }
 
-                const res = {
-                    result: r,
-                    pos,
-                    neg,
-                    count: show(r)
-                }
+                const res = {result: r, pos, neg, count: show(r)}
                 memoize(exp, snapPos, snapNeg, k, res)
 
                 return res
@@ -896,9 +918,11 @@
                 return
             }
 
+            const data = exp.data()
+
             if (exp.op === 'and') {
 
-                const extra = exp.data().filter(x => isSomeVal(x))
+                const extra = data.filter(x => isSomeVal(x))
 
                 for (let x of extra) {
                     if (contradicts(x, posPrefix, negPrefix)) {
@@ -910,15 +934,16 @@
                     else if (isNotVal(x)) addNeg(negPrefix, x)
                 }
                 
-                const toSolve = exp.data().filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
+                const toSolve = data.filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
 
 
                 const tempPos = [...posPrefix]
                 const tempNeg = [...negPrefix]
 
                 if (!globalCtx.disabelGenVal) {
-                    for (let x of exp.data()) {
+                    for (let x of data) {
                         if (contradicts(x, tempPos, tempNeg)) {
+                            globalCtx.cutoffs++
                             return
                         }
                         if (isGenVal(x)) addPos(tempPos, x)
@@ -943,18 +968,20 @@
                         yield accFinit
                     })()
 
-                    if (!globalCtx.disabelGenVal && globalCtx.stepOver2) {
-                        let j = 0
-                        for (let x of toSolve.map((or, j) => or.data()[positions[j]-1])) {
+                    if (globalCtx.stepOver) {
+
+                        const tempPos = [...posPrefix]
+                        const tempNeg = [...negPrefix]
+
+                        for (let j = 0; j < toSolve.length; j++){
+                            const x = toSolve[j].data()[positions[j]-1]
 
                             if (contradicts(x, tempPos, tempNeg)) {
                                 globalCtx.cutoffs++
                                 throw j
                             }
-                            if (isGenVal(x)) addPos(tempPos, x)
-                            else if (isGenNotVal(x)) addNeg(tempNeg, x)
-
-                            j++
+                            //if (isGenVal(x)) addPos(tempPos, x)
+                            //else if (isGenNotVal(x)) addNeg(tempNeg, x)
                         }
                     }
 
@@ -966,17 +993,19 @@
                         const nextGen = async function* (acc, i) {
                             if (!globalCtx.disabelGenVal) {
 
-                                if (contradicts(x, acc.pos, acc.neg)) throw "explicit genvar contradiction in AST"
-                                if (isGenVal(x)) addPos(posPrefix, x)
-                                else if (isGenNotVal(x)) addNeg(negPrefix, x)
+                                if (contradicts(x, acc.pos, acc.neg)) return
+                                if (isGenVal(x)) addPos(acc.pos, x)
+                                else if (isGenNotVal(x)) addNeg(acc.neg, x)
                             }
 
                             const res = solveG(x, [...acc.pos], [...acc.neg], positions[ii], nesting + 1)
                             
                             if (globalCtx.bug) console.log("hello") 
+                            await new Promise(r => r())
                            
                             let count = 0
                             for await (r of res) {
+                                await new Promise(r => r())
                                 
                                 count++
                                 const newacc = { result: [...acc.result], pos: [...acc.pos], neg: [...acc.neg] }
@@ -988,7 +1017,7 @@
                         }
 
                         if (globalCtx.stepOver) {
-                            accF = flatMap(accF, nextGen, () => {throw ii})
+                            accF = flatMap(accF, nextGen, () => {globalCtx.cutoffs++; throw ii})
                         } else {
                             accF = flatMap(accF, nextGen)
                         }
@@ -1025,6 +1054,9 @@
                         for await (let res of solveVariations()) {
                             count++
                             const resexp = and(...(dedupById(compactify(and(...[...extra, ...res.result])).data(), getid)))
+                            await new Promise(r => r())
+
+                            globalCtx.tick++
                             yield finish(resexp, [...res.pos], [...res.neg], count)  //todo dedup results
                         }
 
@@ -1070,7 +1102,7 @@
                     return
                 } else {
 
-                    const child = exp.data()[k - 1]
+                    const child = data[k - 1]
                     const wrapped = child.op === 'or' ? syntheticAnd(child) : child
 
                     const solved = (() => {
@@ -1086,6 +1118,7 @@
                     let count = 0
                     for await (let s of solved) {
                         count++
+                        await new Promise(r => r())
                         yield finish(s.result, [...s.pos], [...s.neg], s.count)
                     }
 
@@ -1156,11 +1189,22 @@
         }
 
         const show = (exp) => {
-            if (!exp) return "not found"
-            if (!exp.op)  return "$" + exp 
-            if (exp.op === 'and') return `${exp.data().map(x => show(x)).join('')}`
-            if (exp.op === 'or') return `(${exp.data().map(x => show(x)).join(' + ')})`
-            if (exp.op === 'not') return ` -(${show(exp.exp())}) `
+            const withShowMemo = (handle) => {
+                if (!globalCtx.showMemo) globalCtx.showMemo = new Map()
+                if (globalCtx.showMemo.has(exp)) return globalCtx.showMemo.get(exp)
+                const res = handle()
+                globalCtx.showMemo.set(exp, res)
+                return res
+            }
+            
+            return withShowMemo(() => {
+                if (!exp) return "not found"
+                if (!exp.op)  return "$" + exp 
+                if (exp.op === 'and') return `${exp.data().map(x => show(x)).join('')}`
+                if (exp.op === 'or') return `(${exp.data().map(x => show(x)).join(' + ')})`
+                if (exp.op === 'not') return ` -(${show(exp.exp())}) `
+            })
+            
         }
 
         const showall = (exp) => {
@@ -1946,14 +1990,18 @@ const testSha = async () => {
         bits: 2,
         toy: true,
         output: 'xxx0xxxx',
-        stepOver: false
+        stepOver: false,
+        reportRate: 10000,
+        memolimit: -1
     }
 
 
-    input(cfgStart)(async (cfg) => {
+    input(cfgStart, () => {globalCtx.interrupt = true})(async (cfg) => {
         const ctx3 = await acquireCtx()
 
         const shaout = p()
+
+        const stats = () => `    \t\t\t\t\t ${globalCtx.ticks ?? 0} ticks; \t\t\t memo = ${Object.keys(globalCtx.memo ?? {}).length}`
             
         try {
 
@@ -1983,6 +2031,7 @@ const testSha = async () => {
             }
 
             output.forEach((x, i) => {
+                if (i >= (cfg.toy ? 8:256)) return;
                 if (x === true) {
                     allquery.push(hash.hash[i])
                 } else if (x === false) {
@@ -1995,50 +2044,75 @@ const testSha = async () => {
 
             const exp = denot(query)
             
-            globalCtx.disabelGenVal = false
+            globalCtx.disabelGenVal = cfg.disabelGenVal ?? false
+
+            globalCtx.disableConstants = true
+
+            globalCtx.reportRate = cfg.reportRate
+
+            globalCtx.memolimit = cfg.memolimit === -1 ? undefined : cfg.memolimit
 
             if (cfg.stepOver) globalCtx.stepOver = true
 
-            const greet = `sha8 solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+            if (cfg.stepOver2) globalCtx.stepOver2 = true
+
+            const greet = `sha${cfg.toy ? '8' : '256'} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
 
             shaout(greet, "pink")
 
             await new Promise(r => setTimeout(r, 0))
 
             
-            const res = await solve(exp)
-            console.log(res)
+            
+            try {
+                const res = await solve(exp)
+                console.log(res)
 
-            //todo minor bug with result of solve being an object sometimes
-            console.log(ctx3.memo)
+                //todo minor bug with result of solve being an object sometimes
+                console.log(ctx3.memo)
 
-    
+        
+                
 
-            if (res === undefined) {
-                console.log("UNSAT!")
-                let found = false
-                await new Promise(r => setTimeout(r, 10))
-                shaout(`${greet} verifying UNSAT... `, "pink")
-                await new Promise(r => setTimeout(r, 10))
+                if (res === undefined) {
+                    console.log("UNSAT!")
+                    let found = false
+                    await new Promise(r => setTimeout(r, 10))
+                    shaout(`${greet} verifying UNSAT... `, "pink")
+                    await new Promise(r => setTimeout(r, 10))
 
-                for (let num = 0; num<=255; num++) {
-                    if(evaluate(exp, numberToInput(num))) {
-                        shaout(`${greet} solver UNSAT, but SAT input found: ${num}`, "red")
-                        found = true
-                        break
+                    const limit = 2^bits - 1
+                    for (let num = 0; num<=limit; num++) {
+                        await new Promise(r => setTimeout(r, 10))
+                        shaout(`${greet} verifying UNSAT...${num}/${limit} `, "pink")
+                        if (globalCtx.interrupt) throw "interrupted!"
+                        if(evaluate(exp, numberToInput(num))) {
+                            shaout(`${greet} solver UNSAT, but SAT input found: ${num}; ${stats()}`, "red")
+                            found = true
+                            break
+                        }
                     }
+
+                    if (!found) shaout(`${greet} UNSAT!                             ${stats()}`, "yellow")
+
+                } else {
+                    
+                    const ev = evaluate(exp, numberToInput(solutionToNum(res)));
+                    shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev};  ${stats()}`, ev ? "yellow" : "red")
+
                 }
 
-                if (!found) shaout(`${greet} UNSAT! ${globalCtx.ticks} ticks`, "yellow")
-
-            } else {
-                const ev = evaluate(exp, numberToInput(solutionToNum(res)));
-                shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev}; ${globalCtx.ticks} ticks`, ev ? "yellow" : "red")
+            } catch (e) {
+                console.error(e)
+                shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
+                console.log(globalCtx.memo)
             }
+            
             
 
         } catch (e) {
             console.error(e)
+            shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
             console.log(globalCtx.memo)
 
             //throw e
