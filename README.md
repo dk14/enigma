@@ -105,16 +105,16 @@ If we consider physical limitations on human thinking and computation together w
 
 SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 
-> It scales linearly on amount of input bits (variables to solve for) and amount of rounds (how deep is DAG). Together, worst complexity is approx cubic to amount of nodes in DAG. Achieved by lazy-DNF solving (instead of heuristics; **literally algorithm is just lazy delayed memoized ordered reduction of DAG to DNF**) and order of scan that avoids jumping to next round when contradiction might throw-back to previous. No "clause learning", repetitive pattern in DAG are ignored for now - algorithm for automatic fixpoint-inference is drafted (to avoid explicit bitvector hints).
+> It scales linearly on amount of input bits (variables to solve for) and amount of rounds (how deep is DAG). Together, worst complexity is approx cubic to amount of nodes in DAG. Achieved by lazy-DNF solving (instead of heuristics; **literally algorithm is just lazy delayed memoized ordered reduction of DAG to DNF**) and order of scan that avoids jumping to next round when contradiction might throw-back to previous. No "clause learning", repetitive pattern in DAG are ignored for now - algorithm for automatic fixpoint-inference is drafted (to avoid explicit bitvector hints), in an way that would actually make it useful.
 > Due to poly-k complexity, it is faster than Microsoft Z3, in terms of pure-asymptotic. Can be made faster literally.
->> Solver can be used as fast-search for ATP canonical cases (the type that proves general theorem by finding set of inputs that lead to 100% coverage of program representing such theorem). This is use case for Enigma "simplicity conbtrol" aka "total order" - we need to prove equivalences to enumerate fast, and from simplest (by cannonical loop-count) programs to most complex.
+>> Solver can be used as fast-search for ATP canonical cases (the type that proves general theorem by finding set of inputs that lead to 100% coverage of program representing such theorem). This is use case for Enigma "simplicity control" aka "total order" - we need to prove equivalences to enumerate fast, and from simplest (by cannonical loop-count) programs to most complex.
 >> 
 >> Or for general IRL-problem applications, to find "how" (fitting plan of action) when you know "what" (goal and constrains)
 >> 
 >> Poly-k time is still quite slow: ~10000 nodes in DAG of toy SHA cubic is 1trillion for worst-case, real sha-256 linear average 64 * 256 * (30,000 to a 1,000,000 - scaling bits for sha8) would be ~ 70,000,000 iters for sha256 is ~2years to find one pre-image with js-version (and worst case is 10^15 iters). Version published here is not that suitable for bitcoin-mining without improvements either, maybe pool-mining though. More advanced versions cannot be published for security reasons. This demoes poly - good enough.
 >> 
 > **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear.
->> While solvers on the market (eg Z3) go exponential worst-case on cryptographic algorithms (and even for business applications), as good as brute-force: fast-fail is just brute-force finding password faster than full exp-case.
+>> While solvers on the market (eg Z3) go exponential worst-case on cryptographic algorithms (and even for business applications), as good as brute-force: fast-fail is just brute-force finding password faster than full exp-case. "Clause learning" is just bringing "EXP EXP" of DDLP to EXP of naive brute-force.
 
 ----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
