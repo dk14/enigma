@@ -1,4 +1,4 @@
-This repo contains Enigma webapp demonstrating enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/)).
+This repo contains Enigma webapp demonstrating enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#sat-solver-for-enigma).
 
 > The research is presented as HTML for demo purposes (it also acts as a notebook). HTML will be split into typescript files, and a documented library will be published, akin to how it was done with [mg-peers](https://mg-peers.doomsdayexplorer.online/docs/front). 
 
@@ -95,7 +95,9 @@ If we consider physical limitations on human thinking and computation together w
 >> It is WIP and we encourage to take current results as inspiration for future work. White-hat aspect of Doomsday Explorer Protocol additionally gives ethical assurances for experienced security researchers, since the protocol is compatible with Enigma - Enigma is NOT a doomsday device, ignorance is. Even in current PoC state, Enigma can output quite big numbers - so it is ready to integrate to the protocol if/when the project receives proper competent public attention and lifts off.
 >>
 ----
-# SAT-solver for Enigma (PoC)
+# SAT-solver for Enigma 
+
+(PoC)
 
 >>
 > `sat.html` and `dlp.html` contain initial drafts for fast SAT and DLP solvers - e.g. for PoW-mining and direct inversion of public keys. **Legal note: it is only allowed to use sha-solvers for mining or pre-image attack on known random hash (not on secret pre-image), same for DLP: either known public "secret" or "bounty wallets" (declared by users) in upcoming Explorer Network.** Be careful improving/fixing this SAT solver: it is not trivial DDLP, not heuristic Z3 - it is novel and more powerful approach "lazy DNF solver on DAG with rank-order and memoization", it currently solves sha8 toy 8 rounds 4 bits within reasonable time (bt correctness needs to fix trivial parity bug), estimated as poly-k (tentative proofs, utilizing the fact that SAT is only NP-hard for curcuits that are either Np-hard to generate or evaluate), divide and conquer for rounds. It does not make any assumptions about variables (it simply cut-offs contradictions early for divide-and-conquer, no "clause learning" needed), so does not care scheduling throwbacks and confusion, unlike DDLP/SMT. It will be core solver for Enigma's total order, it is fast-fail like SMTs, so can be used for static analysis. **It is legal to fix and improve this solver, if you catious researcher - you can simply mine a block for "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" address of the "doomsday explorer" project's fund as a safe public demo.** Doomsday website is wrapped in memes and non-sense specifically to amortise social impact of such demonstrations. **Spamming bitcoin network with multitutude of blocks is illegal though**, and for demo to be safe, "reasonable doubt" has to be introduced - block should be submitted within artificially delayed time rather than near-instantly. Note: Private disclosures do not apply to public wide-use algorithm (eg NIST is public org, not private firm - secretly sharing full solver with them, would make no sense to them).
