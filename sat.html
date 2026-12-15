@@ -509,7 +509,7 @@
 
         return stored.values.map(v => {
             const matchingPrefix = v.prefixes.find(p => 
-            p.posPrefix.every(x => posPrefix.includes(x)) && p.posPrefix.length === posPrefix.length && p.posPrefix.every(x => posPrefix.includes(x)) && p.negPrefix.length === negPrefix.length)
+            p.posPrefix.every(x => posPrefix.includes(x)) && p.posPrefix.length === posPrefix.length && p.negPrefix.every(x => negPrefix.includes(x)) && p.negPrefix.length === negPrefix.length)
         
             if (!matchingPrefix) return v
 
