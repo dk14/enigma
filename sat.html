@@ -9,7 +9,7 @@
             document.body.appendChild(pre)
             return (text, color = "green") => {
                 pre.style.color = color
-                pre.textContent = text + "\n"
+                pre.innerHTML = text + "\n"
             }
         }
 
@@ -1175,7 +1175,7 @@
     <script>
     (async () => {
         const greeting = p()
-        greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit]", "pink")
+        greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit], <a href='https://doomsdayexplorer.online' style='color: white'>[project]</a> <a href='https://crypto.doomsdayexplorer.online/front#benefits' style='color:white'>[donate]</a>", "pink")
 
 
         const solveTest = p()
