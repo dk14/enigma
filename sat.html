@@ -890,7 +890,7 @@
 
         const progressStats = async () => {
             if (globalCtx.interrupt) throw "interrupted!"
-            progress()(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`, "cyan")
+            progress()(`steps = ${globalCtx.steps}, ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`, "cyan")
             await new Promise(r => setTimeout(r, 0))
         }
 
@@ -919,6 +919,7 @@
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
 
             if (!globalCtx.ticks) globalCtx.ticks = 0
+            if (!globalCtx.steps) globalCtx.steps = 0
             if (!globalCtx.cutoffs) globalCtx.cutoffs = 0
             
             await progressTicks(posPrefix, negPrefix, k, nesting)
@@ -936,6 +937,8 @@
                     return
                 }
             }
+
+            globalCtx.steps++
 
             startMemoize(exp, snapPos, snapNeg)
             
@@ -1772,7 +1775,7 @@
 
             const shaout = await p()
 
-            const stats = () => `    \t\t\t\t\t ${globalCtx.ticks ?? 0} ticks; \t\t\t memo = ${Object.keys(globalCtx.memo ?? {}).length}`
+            const stats = () => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t ${globalCtx.ticks ?? 0} ticks \t\t\t${Object.keys(globalCtx.memo ?? {}).length} cache entries`
                 
             try {
 
