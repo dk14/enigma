@@ -2206,7 +2206,7 @@
         const cfgStart = {
             rounds: 2,
             inputBits: 2,
-            toy: "sha8",
+            shaBits: 8,
             output: 'xxx0xxxx',
             stepOver: false,
             reportRate: 10000,
@@ -2249,20 +2249,26 @@
                 const rounds = cfg.rounds // 5 rounds and 4 bits works well
                 const bits = cfg.inputBits
 
-                const greet = `${cfg.toy} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+                const toy = `sha${cfg.shaBits}`
+
+                const greet = `${toy} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
                 shaout(greet, "pink")
 
                 progress("starting...", "cyan")
                 shaout(`${greet} preparing query for the solver...`, "pink")
 
-                const hash = ({
+                const ast = ({
                     sha4: () => sha256DSL4(bits, ctx3, 1, rounds),
                     sha8: () => sha256DSL8(bits, ctx3, 1, rounds),
                     sha16: () => sha256DSL16(bits, ctx3, 1, rounds),
                     sha32: () => sha256DSL32(bits, ctx3, 1, rounds),
                     sha64: () => sha256DSL64(bits, ctx3, 1, rounds),
                     sha256: () => sha256DSL(bits, ctx3, 1, rounds)
-                })[cfg.toy]()
+                })[toy]
+
+                if (!ast) throw "\nSHA AST reduction can only have 4,8,16,32,64,128 bits!\n"
+                
+                const hash = ast()
                 
                 const allquery = []
 
