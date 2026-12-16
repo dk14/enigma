@@ -1,6 +1,63 @@
 <html>
     <body></body>
+
     <script>
+        window.enableWebWorker = false
+
+        if (enableWebWorker) {
+            window.awaitWorkerFramework = new Promise(complete => {
+                const cancel = setInterval(() => {
+                    if (window.workerFrameworkReady) {
+                        complete()
+                        clearInterval(cancel)
+                    }
+
+                }, 100)
+            })
+
+        } else {
+            self.awaitWorkerFramework = new Promise(complete => {
+                const cancel = setInterval(() => {
+                    if (self.workerFrameworkReady) {
+                        complete()
+                        clearInterval(cancel)
+                    }
+
+                }, 100)
+            })
+
+        }
+
+        
+    </script>
+
+    <script id="workerHelper">
+        const isWorker = () => {try{window} catch (e) {return true}; return false}
+        if (isWorker()) self.enableWebWorker = true
+    
+    </script>
+
+    <script id="UI communication example">
+
+        //todo: adapt p() and input() for web-workers
+
+        if (enableWebWorker) {
+            (async () => {
+
+                await awaitWorkerFramework
+
+                const res = await callWorkerFunction('helloWWW', 'HolaWWW')
+                console.log("result from WWW = " + res)
+
+                const res2 = await callWorkerFunction('helloWWW', 'Hola Hola WWW')
+                console.log("result2 from WWW = " + res)
+
+            })()
+
+        }
+
+    </script>
+    <script id="UI-framework">
             document.body.style.backgroundColor = "black"
         const p = () => {
             const pre = document.createElement("pre")
@@ -129,9 +186,12 @@
 
         }
     </script>
-    <script>
-        let globalCtx = null
 
+
+
+    
+    <script id="dsl">
+        let globalCtx = null
 
         const ctxQueue = []
 
@@ -257,7 +317,7 @@
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
 
-            const sorted = arr.sort((a, b) => order(b, a))
+            const sorted = globalCtx.disableOrder ? arr : arr.sort((a, b) => order(b, a))
 
             const self = collapse(constants({
                 op: 'and',
@@ -283,7 +343,7 @@
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
 
-            const sorted = arr.sort((a, b) => order(a, b))
+            const sorted = globalCtx.disableOrder ? arr : arr.sort((a, b) => order(a, b))
 
             const self = collapse(constants({
                 op: 'or',
@@ -322,7 +382,7 @@
 
 
     </script>
-    <script>
+    <script id="dsl-extras">
 
         //EXTRAS: semantical optimisation
 
@@ -413,7 +473,7 @@
         }
 
     </script>
-    <script>
+    <script id="dsl-high">
         // High-level DSL for algorithms
 
         const xor = (a, b) => {
@@ -493,7 +553,7 @@
 
 
     </script>
-    <script>
+    <script id="solver-memoization">
         //memoization
 
     const UNDEF = "__UNDEF__";
@@ -501,12 +561,17 @@
     const memoKey = (exp, pos, neg, k) => {
         const id = exp.op ? exp.id : exp
         const pol = exp.op ? (exp.negative ? 'N' : 'P') : 'V'
+
+        const posFilter = x => globalCtx.leafs.has(x) && (exp.neg ?? new Set()).has(x)
+        const negFilter = x => globalCtx.leafs.has(x) && (exp.pos ?? new Set()).has(x)
+
+
         return id + pol + '|' + (exp.op ?? "v") + (exp.synthetic ? "synthetic" : "") + "|" + [...pos].filter(x => globalCtx.leafs.has(x)).sort((a,b)=>a-b).join(',') + '|' + [...neg].filter(x => globalCtx.leafs.has(x)).sort((a,b)=>a-b).join(',') + '|' + k
     }
 
-    const makeGenPrefixKey = (posPrefix, negPrefix) => `${posPrefix.join(",")} || ${negPrefix.join(",")}`
+    const makeGenPrefixKey = (exp, posPrefix, negPrefix) => `${posPrefix.filter(x => (exp.neg ?? new Set()).has(x)).join(",")} || ${negPrefix.filter(x => (exp.pos ?? new Set()).has(x)).join(",")}`
 
-    const recoverGenPrefix = (stored, posPrefix, negPrefix) => {
+    const recoverGenPrefix = (exp, stored, posPrefix, negPrefix) => {
         if (stored === UNDEF) return undefined
         return stored
 
@@ -514,7 +579,7 @@
             ...stored,
             values: Object.fromEntries(Object.entries(stored.values).map(entry => {
                 const [k, v] = entry
-                const matchingPrefix = v.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix))
+                const matchingPrefix = v.prefixes.get(makeGenPrefixKey(exp, posPrefix, negPrefix))
 
                 if (!matchingPrefix) return v
 
@@ -540,11 +605,12 @@
 
         if (key in globalCtx.memo) {
             const stored = globalCtx.memo[key];
-            if (stored === UNDEF || stored.done) {
-                globalCtx.hits++
+            const successAvailable = globalCtx.disableAtomicity ? stored.done !== undefined : stored.done
+            if (stored === UNDEF || successAvailable) {
+                globalCtx.hits += (stored === UNDEF ? 1 : Object.keys(stored.values).length)
 
                 // todo: dead-code in recover, genvar context is ignored
-                return { hit: true, value: globalCtx.enableGenvalRecovery ? recoverGenPrefix(stored, posPrefix, negPrefix) : (stored === UNDEF ? undefined : stored) };
+                return { hit: true, value: globalCtx.enableGenvalRecovery ? recoverGenPrefix(exp, stored, posPrefix, negPrefix) : (stored === UNDEF ? undefined : stored) };
             } else {
                 return { hit: false };
             }
@@ -574,7 +640,7 @@
         } else {
             result.prefixes = new Map()
             const fullNewPrefix = {posout: [...result.pos], negout: [...result.neg]}
-            if (globalCtx.enableGenvalRecovery) result.prefixes.set(makeGenPrefixKey(posPrefix, negPrefix), fullNewPrefix)
+            if (globalCtx.enableGenvalRecovery) result.prefixes.set(makeGenPrefixKey(exp, posPrefix, negPrefix), fullNewPrefix)
 
             result.pos = result.pos.filter(x => globalCtx.leafs.has(x))
             result.neg = result.neg.filter(x => globalCtx.leafs.has(x))
@@ -588,7 +654,7 @@
                         if (globalCtx.enableGenvalRecovery)  {
                              if (same.prefixes === undefined) throw "no init for map"
                             //if (same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix)) && JSON.stringify(same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix))) !== JSON.stringify(fullNewPrefix)) throw `genval recovery collision! prefix: ${makeGenPrefixKey(posPrefix, negPrefix)} ; candidates: ${JSON.stringify(same.prefixes.get(makeGenPrefixKey(posPrefix, negPrefix)))} ${JSON.stringify(fullNewPrefix)}`
-                            same.prefixes.set(makeGenPrefixKey(posPrefix, negPrefix), fullNewPrefix) 
+                            same.prefixes.set(makeGenPrefixKey(exp, posPrefix, negPrefix), fullNewPrefix) 
 
                         }
                        
@@ -623,7 +689,7 @@
     }
 
     </script>
-    <script>
+    <script id="solver-streams">
         //streams
         function* product(gen1, gen2) {
             let iterator1 = gen1.next();
@@ -708,7 +774,7 @@
 
         
     </script>
-    <script>
+    <script id="solver">
 
         const syntheticNot = exp => {
             return {
@@ -842,7 +908,8 @@
         }
 
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
-            globalCtx.ticks++
+            //globalCtx.ticks++ 
+            //ticks per yield instead
 
             if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0) {
                 await progressStats()
@@ -1012,7 +1079,10 @@
                         const nextGen = async function* (acc, i) {
                             if (!globalCtx.disabelGenVal) {
 
-                                if (contradicts(x, acc.pos, acc.neg)) return
+                                if (contradicts(x, acc.pos, acc.neg)) {
+                                    globalCtx.cutoffs++
+                                    return
+                                }
                                 if (isGenVal(x)) addPos(acc.pos, x)
                                 else if (isGenNotVal(x)) addNeg(acc.neg, x)
                             }
@@ -1075,7 +1145,7 @@
                             const resexp = and(...(dedupById(compactify(and(...[...extra, ...res.result])).data(), getid)))
                             await new Promise(r => r())
 
-                            globalCtx.tick++
+                            globalCtx.ticks++
                             yield finish(resexp, [...res.pos], [...res.neg], count)  //todo dedup results
                         }
 
@@ -1093,6 +1163,7 @@
                     if(!incrementAtPosition(positions.length - 1)) {
                         
                         if(count === 0) {
+                            globalCtx.ticks++
                             finish(undefined)
                             finishall()
                             return
@@ -1115,6 +1186,7 @@
                 if (k === undefined) {
                     const solved = solveG(syntheticAnd(exp), [...posPrefix], [...negPrefix], k, nesting + 1)
                     for await (s of solved) {
+                        globalCtx.ticks++
                         yield finish(s.result, [...s.pos], [...s.neg])
                     }
                     finishall()
@@ -1129,6 +1201,7 @@
                     })()
 
                     if (!solved) {
+                        globalCtx.ticks++
                         finish(undefined)
                         finishall()
                         return
@@ -1136,6 +1209,7 @@
 
                     let count = 0
                     for await (let s of solved) {
+                        globalCtx.ticks++
                         count++
                         await new Promise(r => r())
                         yield finish(s.result, [...s.pos], [...s.neg], s.count)
@@ -1235,7 +1309,7 @@
         }
     </script>
  
-    <script>
+    <script id="solver-tests">
     (async () => {
         const greeting = p()
         greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit], <a href='https://doomsdayexplorer.online' style='color: white'>[project]</a> <a href='https://enigma.doomsdayexplorer.online' style='color: white'>[enigma-enumerator]</a> <a href='https://github.com/dk14/enigma' style='color: white'>[github]</a> <a href='https://crypto.doomsdayexplorer.online/front#benefits' style='color:white'>[donate]</a>", "pink")
@@ -1270,7 +1344,7 @@
         
 
     </script>
-    <script>
+    <script id="SHA">
         // ---------- bit helpers ----------
 // bit = true = 1, false = 0, MSB first
 
@@ -1492,7 +1566,8 @@ testHash()
 
 
     </script>
-    <script>
+    <script id="SHA-tests">
+         if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
 const testSha = async () => {
     
@@ -2346,6 +2421,161 @@ function blockBitArrayToHex(bits) {
 
 
 </script>
+<script id="ComputationExample">
+
+        if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
+        console.log("hello from computation!");
+
+
+        if (enableWebWorker) {
+            (async () => {
+                const res = await callPageFunction('hello', 'Hola')
+                console.log("result = " + res)
+
+                const res2 = await callPageFunction('hello', 'Hola Hola')
+                console.log("result2 = " + res)
+
+            })()
+
+            registerWorkerFunction('helloWWW', async (datum) => {
+                console.log("worker received: " + datum)
+                return 'Hola hola WWW'
+            })
+        }
+
+
+    </script>
+
+
+
+    <script id="workerMainScript" type="text/javascript">
+
+        if (!isWorker()) throw "webworkers only";
+        
+        const listeners = {}
+
+        const callListenersWorker = {}
+
+        let workerCallCounter = 0
+
+        if (isWorker()) {
+            onmessage = async function(event) {
+                const message = event.data; // Receive the message
+
+                if (message.result) {
+                    await callListenersWorker[message.callId](message.result)
+
+                } else {
+                    if (!listeners[message.target]) {
+                        //postMessage({target: message.target, callId: message.callId, datum: undefined})
+                        throw `Listener ${message.target} not found`
+                    }
+                    await listeners[message.target](message.datum, message.callId)
+                }
+                
+            };
+
+        }
+
+        self.registerWorkerFunction = (name, f) => {
+            listeners[name] = async (datum, callId) => {
+                const result = await f(datum)
+                postMessage({target: name, result, callId})
+            }
+        }
+
+        self.callPageFunction = async (name, datum) => {
+            const callId = workerCallCounter
+            workerCallCounter++
+
+            postMessage({target: name, datum, callId})
+
+            const result = await new Promise(complete => {
+                callListenersWorker[callId] = async (result) => {
+                    complete(result)
+                }
+            })
+
+            delete callListenersWorker[callId]
+
+            return result 
+        }
+
+        self.workerFrameworkReady = true
+    
+        
+    </script>
+    <script id="pageMainWorkerDispatcher">
+
+        if (!enableWebWorker) throw "webworkers disabled"
+    
+        const callListeners = {}
+
+        const listenersPage = {}
+
+        let callCounter = 0
+
+        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'dsl', 'dsl-extras', 'dsl-high', 'solver-memoization', 'solver', 'solver-tests', 'SHA', 'SHA-tests']
+
+        const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
+
+        const wokeBlob = new Blob([wokeScriptContent], { type: 'text/javascript' });
+        const wokeBlobURL = URL.createObjectURL(wokeBlob);
+
+        const worker = new Worker(wokeBlobURL);
+
+        window.registerPageFunction = (name, f) => {
+            listenersPage[name] = async (datum, callId) => {
+                const result = await f(datum)
+                worker.postMessage({target: name, result, callId})
+            }
+        }
+
+        worker.onmessage = async function (event) {
+            const message = event.data;
+
+            if (message.result) {
+                await callListeners[message.callId](message.result)
+            } else {
+                if (!listenersPage[message.target]) {
+                    //postMessage({target: message.target, callId: message.callId, datum: undefined})
+                    throw `Page listener ${message.target} not found`
+                }
+                await listenersPage[message.target](message.datum, message.callId)
+
+            }
+        };
+
+        worker.onerror = function (error) {
+            console.error('Worker error:', error);
+        };
+
+        window.callWorkerFunction = async (name, datum) => {
+            const callId = callCounter
+            callCounter++
+
+            worker.postMessage({target: name, datum, callId})
+
+            const result = await new Promise(complete => {
+                callListeners[callId] = async (result) => {
+                    complete(result)
+                }
+            })
+
+            delete callListeners[callId]
+
+            return result 
+        }
+
+        window.workerFrameworkReady = true
+
+        registerPageFunction('hello', async (datum) => {
+            console.log("on page:" + datum)
+            return 'Hola hola'
+        });
+
+    </script>
 <body><code style="display: none">
 
 //BLOCK SUBMISSION
