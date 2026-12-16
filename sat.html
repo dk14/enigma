@@ -315,7 +315,10 @@
 
         const risk = x => (x.pos ?? new Set()).intersection(x.neg ?? new Set()).size
 
-        const seed = 23543643
+        const decorrelate = () => {
+            if (!globalCtx.seed) globalCtx.seed = 0
+            return  globalCtx.seed++
+        }
 
         const order = (a, b) => 
             (a.rank !== b.rank) ? (a.rank - b.rank) : (
@@ -411,7 +414,7 @@
                 maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
                 pos,
                 neg,
-                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id))
+                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id)) ^ decorrelate()
             }))
 
             const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
@@ -439,7 +442,7 @@
                 maxwideness: Math.max(Math.max(...(arr.map(x => x.maxwideness ?? 1))), arr.length),
                 pos,
                 neg,
-                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? (a.id ?? a)) ^ (b.xhash ?? (b.id ?? b)))
+                xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? (a.id ?? a)) ^ (b.xhash ?? (b.id ?? b))) ^ decorrelate()
             }))
 
             const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
@@ -464,7 +467,7 @@
                 neg: exp.pos,
                 posPath: exp.negPath,
                 negPath: exp.posPath,
-                xhash: (exp.xhash ?? (exp.id ?? exp) ^ seed)
+                xhash: (exp.xhash ?? (exp.id ?? exp) ^ decorrelate())
             }))
         }
     
@@ -1691,7 +1694,454 @@
 
         }
 
+        //---------4 4-bit version ---------------
+
+        const rotrArrays4 = (arr, k) => [...arr.slice(4 - k), ...arr.slice(0, 4 - k)]
+
+        const shrArrays4 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 4 - k)]
+        }
+
+        const notArrays4 = (arr) => arr.map((x) => not(x))
+
+        const addArrays4 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
+
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays4 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays4(acc, arrs[k])
+            return acc
+        }
+
+        const Ch4 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays4(x), z))
+        const Maj4 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        // 4-bit rotations: keep them distinct, all < 4
+        const Sigma0_4 = (x) => xorArrays(xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 2)), rotrArrays4(x, 3))
+        const Sigma1_4 = (x) => xorArrays(xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 3)), rotrArrays4(x, 2))
+        // Sigma0_4 and Sigma1_4 share the same set on 4 bits —
+        // use these instead if you want them distinct:
+        // const Sigma0_4 = (x) => xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 2))
+        // const Sigma1_4 = (x) => xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 3))
+        const sigma0_4 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 2)), shrArrays4(x, 1, templateVar))
+        const sigma1_4 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays4(x, 2), rotrArrays4(x, 3)), shrArrays4(x, 1, templateVar))
+
+        const K4_HEX = [0x4, 0x7, 0xb, 0xe] // high nibbles of K8
+        const H4 = 0x6 // low nibble of 0x6a
+
+        const sha256DSL4FromBits = (messageBits, ctx, templateVar = 1, rounds = 4) => {
+
+            const L = messageBits.length
+            const k = (12 - ((L + 1) % 16) + 16) % 16
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 4, templateVar))
+            let H = numberToArray(H4, 4, templateVar)
+            const K = K4_HEX.map((n) => numberToArray(n, 4, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 4, t * 4 + 4))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays4(sigma1_4(W[t - 2], templateVar), W[t - 3], sigma0_4(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays4(H, 1)
+            let c2 = rotrArrays4(H, 2)
+            let d = rotrArrays4(H, 3)
+            let e = rotrArrays4(H, 1)
+            let f = rotrArrays4(H, 2)
+            let g = rotrArrays4(H, 3)
+            let h = rotrArrays4(H, 1)
+
+            for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays4(h, Sigma1_4(e), Ch4(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays4(Sigma0_4(a), Maj4(a, b, c2))
+
+                h = g; g = f; f = e; e = addArrays4(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays4(T1, T2, templateVar)
+            }
+
+            return addArrays4(H, a, templateVar)
+        }
+
+        const sha256DSL4 = (L, ctx, templateVar = 1, rounds = 4) => {
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL4FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
+        }
+
+
+        //--------------------16-bit version of SHA-256 AST------------------------------
+
+        const rotrArrays16 = (arr, k) => [...arr.slice(16 - k), ...arr.slice(0, 16 - k)]
+
+        const shrArrays16 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 16 - k)]
+        }
+
+        const notArrays16 = (arr) => arr.map((x) => not(x))
+
+        const addArrays16 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
+
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays16 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays16(acc, arrs[k])
+            return acc
+        }
+
+        const Ch16 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays16(x), z))
+        const Maj16 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        // 32-bit rotations mod 16: Sigma0 (2,13,22)->(2,13,6), Sigma1 (6,11,25)->(6,11,9)
+        // sigma0 (7,18,shr3)->(7,2,shr3), sigma1 (17,19,shr10)->(1,3,shr10)
+        const Sigma0_16 = (x) => xorArrays(xorArrays(rotrArrays16(x, 2), rotrArrays16(x, 13)), rotrArrays16(x, 6))
+        const Sigma1_16 = (x) => xorArrays(xorArrays(rotrArrays16(x, 6), rotrArrays16(x, 11)), rotrArrays16(x, 9))
+        const sigma0_16 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays16(x, 7), rotrArrays16(x, 2)), shrArrays16(x, 3, templateVar))
+        const sigma1_16 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays16(x, 1), rotrArrays16(x, 3)), shrArrays16(x, 10, templateVar))
+
+        // high 16 bits of first 16 K constants
+        const K16_HEX = [0x428a, 0x7137, 0xb5c0, 0xe9b5, 0x3956, 0x59f1, 0x923f, 0xab1c,
+                        0xd807, 0x1283, 0x2431, 0x550c, 0x72be, 0x80de, 0x9bdc, 0xc19b]
+        const H16 = 0x6a09 // high 16 of 0x6a09e667
+
+        const sha256DSL16FromBits = (messageBits, ctx, templateVar = 1, rounds = 16) => {
+
+            const L = messageBits.length
+            const k = (48 - ((L + 1) % 64) + 64) % 64
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 16, templateVar))
+            let H = numberToArray(H16, 16, templateVar)
+            const K = K16_HEX.map((n) => numberToArray(n, 16, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 16, t * 16 + 16))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays16(sigma1_16(W[t - 2], templateVar), W[t - 3], sigma0_16(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays16(H, 1)
+            let c2 = rotrArrays16(H, 2)
+            let d = rotrArrays16(H, 3)
+            let e = rotrArrays16(H, 4)
+            let f = rotrArrays16(H, 5)
+            let g = rotrArrays16(H, 6)
+            let h = rotrArrays16(H, 7)
+
+            for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays16(h, Sigma1_16(e), Ch16(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays16(Sigma0_16(a), Maj16(a, b, c2))
+
+                h = g; g = f; f = e; e = addArrays16(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays16(T1, T2, templateVar)
+            }
+
+            return addArrays16(H, a, templateVar)
+        }
+
+        const sha256DSL16 = (L, ctx, templateVar = 1, rounds = 16) => {
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL16FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
+        }
+
+        //--------------------32-bit version of SHA-256 AST (scaled, 4-word block)------------------------------
+
+        const rotrArrays32 = (arr, k) => [...arr.slice(32 - k), ...arr.slice(0, 32 - k)]
+
+        const shrArrays32 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 32 - k)]
+        }
+
+        const notArrays32 = (arr) => arr.map((x) => not(x))
+
+        const addArrays32 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
+
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays32 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays32(acc, arrs[k])
+            return acc
+        }
+
+        const Ch32 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays32(x), z))
+        const Maj32 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        // full 32-bit rotations, same as SHA-256
+        const Sigma0_32 = (x) => xorArrays(xorArrays(rotrArrays32(x, 2), rotrArrays32(x, 13)), rotrArrays32(x, 22))
+        const Sigma1_32 = (x) => xorArrays(xorArrays(rotrArrays32(x, 6), rotrArrays32(x, 11)), rotrArrays32(x, 25))
+        const sigma0_32 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays32(x, 7), rotrArrays32(x, 18)), shrArrays32(x, 3, templateVar))
+        const sigma1_32 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays32(x, 17), rotrArrays32(x, 19)), shrArrays32(x, 10, templateVar))
+
+        const K32_HEX = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+                        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+                        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+                        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967]
+        const H32 = 0x6a09e667
+
+        const sha256DSL32FromBits = (messageBits, ctx, templateVar = 1, rounds = 32) => {
+
+            const L = messageBits.length
+            const k = (96 - ((L + 1) % 128) + 128) % 128
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 32, templateVar))
+            let H = numberToArray(H32, 32, templateVar)
+            const K = K32_HEX.map((n) => numberToArray(n, 32, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 32, t * 32 + 32))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays32(sigma1_32(W[t - 2], templateVar), W[t - 3], sigma0_32(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays32(H, 1)
+            let c2 = rotrArrays32(H, 2)
+            let d = rotrArrays32(H, 3)
+            let e = rotrArrays32(H, 4)
+            let f = rotrArrays32(H, 5)
+            let g = rotrArrays32(H, 6)
+            let h = rotrArrays32(H, 7)
+
+            for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays32(h, Sigma1_32(e), Ch32(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays32(Sigma0_32(a), Maj32(a, b, c2))
+
+                h = g; g = f; f = e; e = addArrays32(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays32(T1, T2, templateVar)
+            }
+
+            return addArrays32(H, a, templateVar)
+        }
+
+        const sha256DSL32 = (L, ctx, templateVar = 1, rounds = 32) => {
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL32FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
+        }
+
+        //--------------------64-bit version of SHA-256 AST (scaled, 4-word block)------------------------------
+
+        const rotrArrays64 = (arr, k) => [...arr.slice(64 - k), ...arr.slice(0, 64 - k)]
+
+        const shrArrays64 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 64 - k)]
+        }
+
+        const notArrays64 = (arr) => arr.map((x) => not(x))
+
+        const addArrays64 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
+
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays64 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays64(acc, arrs[k])
+            return acc
+        }
+
+        const Ch64 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays64(x), z))
+        const Maj64 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        // SHA-512 rotations
+        const Sigma0_64 = (x) => xorArrays(xorArrays(rotrArrays64(x, 28), rotrArrays64(x, 34)), rotrArrays64(x, 39))
+        const Sigma1_64 = (x) => xorArrays(xorArrays(rotrArrays64(x, 14), rotrArrays64(x, 18)), rotrArrays64(x, 41))
+        const sigma0_64 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays64(x, 1), rotrArrays64(x, 8)), shrArrays64(x, 7, templateVar))
+        const sigma1_64 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays64(x, 19), rotrArrays64(x, 61)), shrArrays64(x, 6, templateVar))
+
+        // BigInt -> DSL array, MSB first. Needed because 64-bit constants > 2^53.
+        const numberToArrayBigInt = (num, k, templateVar = 1) => {
+            const bits = num.toString(2).padStart(k, '0').split('').map(x => x === '1' ? one(templateVar) : zero(templateVar)).reverse()
+            // numberToArray reverses (LSB first in your DSL), keep same order:
+            return bits
+        }
+
+        // first 64 SHA-512 K constants
+        const K64_HEX = [0x428a2f98d728ae22n, 0x7137449123ef65cdn, 0xb5c0fbcfec4d3b2fn, 0xe9b5dba58189dbbcn,
+                        0x3956c25bf348b538n, 0x59f111f1b605d019n, 0x923f82a4af194f9bn, 0xab1c5ed5da6d8118n,
+                        0xd807aa98a3030242n, 0x12835b0145706fben, 0x243185be4ee4b28cn, 0x550c7dc3d5ffb4e2n,
+                        0x72be5d74f27b896fn, 0x80deb1fe3b1696b1n, 0x9bdc06a725c71235n, 0xc19bf174cf692694n,
+                        0xe49b69c19ef14ad2n, 0xefbe4786384f25e3n, 0x0fc19dc68b8cd5b5n, 0x240ca1cc77ac9c65n,
+                        0x2de92c6f592b0275n, 0x4a7484aa6ea6e483n, 0x5cb0a9dcbd41fbd4n, 0x76f988da831153b5n,
+                        0x983e5152ee66dfabn, 0xa831c66d2db43210n, 0xb00327c898fb213fn, 0xbf597fc7beef0ee4n,
+                        0xc6e00bf33da88fc2n, 0xd5a79147930aa725n, 0x06ca6351e003826fn, 0x142929670a0e6e70n,
+                        0x27b70a8546d22ffcn, 0x2e1b21385c26c926n, 0x4d2c6dfc5ac42aedn, 0x53380d139d95b3dfn,
+                        0x650a73548baf63den, 0x766a0abb3c77b2a8n, 0x81c2c92e47edaee6n, 0x92722c851482353bn,
+                        0xa2bfe8a14cf10364n, 0xa81a664bbc423001n, 0xc24b8b70d0f89791n, 0xc76c51a30654be30n,
+                        0xd192e819d6ef5218n, 0xd69906245565a910n, 0xf40e35855771202an, 0x106aa07032bbd1b8n,
+                        0x19a4c116b8d2d0c8n, 0x1e376c085141ab53n, 0x2748774cdf8eeb99n, 0x34b0bcb5e19b48a8n,
+                        0x391c0cb3c5c95a63n, 0x4ed8aa4ae3418acbn, 0x5b9cca4f7763e373n, 0x682e6ff3d6b2b8a3n,
+                        0x748f82ee5defb2fcn, 0x78a5636f43172f60n, 0x84c87814a1f0ab72n, 0x8cc702081a6439ecn,
+                        0x90befffa23631e28n, 0xa4506cebde82bde9n, 0xbef9a3f7b2c67915n, 0xc67178f2e372532bn,
+                        0xca273eceea26619cn, 0xd186b8c721c0c207n, 0xeada7dd6cde0eb1en, 0xf57d4f7fee6ed178n]
+        const H64 = 0x6a09e667f3bcc908n // SHA-512 H0
+
+        const sha256DSL64FromBits = (messageBits, ctx, templateVar = 1, rounds = 64) => {
+
+            const L = messageBits.length
+            const k = (192 - ((L + 1) % 256) + 256) % 256
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 64, templateVar))
+            let H = numberToArrayBigInt(H64, 64, templateVar)
+            const K = K64_HEX.map((n) => numberToArrayBigInt(n, 64, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 64, t * 64 + 64))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays64(sigma1_64(W[t - 2], templateVar), W[t - 3], sigma0_64(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays64(H, 1)
+            let c2 = rotrArrays64(H, 2)
+            let d = rotrArrays64(H, 3)
+            let e = rotrArrays64(H, 4)
+            let f = rotrArrays64(H, 5)
+            let g = rotrArrays64(H, 6)
+            let h = rotrArrays64(H, 7)
+
+            for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays64(h, Sigma1_64(e), Ch64(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays64(Sigma0_64(a), Maj64(a, b, c2))
+
+                h = g; g = f; f = e; e = addArrays64(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays64(T1, T2, templateVar)
+            }
+
+            return addArrays64(H, a, templateVar)
+        }
+
+        const sha256DSL64 = (L, ctx, templateVar = 1, rounds = 64) => {
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL64FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
+        }
+
+        //--------------------128-bit version of SHA-256 AST (scaled, 4-word block)------------------------------
+
+        const rotrArrays128 = (arr, k) => [...arr.slice(128 - k), ...arr.slice(0, 128 - k)]
+
+        const shrArrays128 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 128 - k)]
+        }
+
+        const notArrays128 = (arr) => arr.map((x) => not(x))
+
+        const addArrays128 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
+
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays128 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays128(acc, arrs[k])
+            return acc
+        }
+
+        const Ch128 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays128(x), z))
+        const Maj128 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        // SHA-512 rotations, still < 128 — distinct enough for the ladder test
+        const Sigma0_128 = (x) => xorArrays(xorArrays(rotrArrays128(x, 28), rotrArrays128(x, 67)), rotrArrays128(x, 96))
+        const Sigma1_128 = (x) => xorArrays(xorArrays(rotrArrays128(x, 14), rotrArrays128(x, 72)), rotrArrays128(x, 105))
+        const sigma0_128 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays128(x, 1), rotrArrays128(x, 8)), shrArrays128(x, 7, templateVar))
+        const sigma1_128 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays128(x, 19), rotrArrays128(x, 61)), shrArrays128(x, 6, templateVar))
+
+        // 128-bit K = K64[i] || K64[i+1], 128-bit H = H0_512 || H1_512
+        const K128_HEX = K64_HEX.map((x, i) => (x << 64n) | K64_HEX[(i + 1) % K64_HEX.length])
+        const H128 = (0x6a09e667f3bcc908n << 64n) | 0xbb67ae8584caa73bn
+
+        const sha256DSL128FromBits = (messageBits, ctx, templateVar = 1, rounds = 128) => {
+
+            const L = messageBits.length
+            const k = (384 - ((L + 1) % 512) + 512) % 512
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 128, templateVar))
+            let H = numberToArrayBigInt(H128, 128, templateVar)
+            const K = K128_HEX.map((n) => numberToArrayBigInt(n, 128, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 128, t * 128 + 128))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays128(sigma1_128(W[t - 2], templateVar), W[t - 3], sigma0_128(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays128(H, 1)
+            let c2 = rotrArrays128(H, 2)
+            let d = rotrArrays128(H, 3)
+            let e = rotrArrays128(H, 4)
+            let f = rotrArrays128(H, 5)
+            let g = rotrArrays128(H, 6)
+            let h = rotrArrays128(H, 7)
+
+            for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays128(h, Sigma1_128(e), Ch128(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays128(Sigma0_128(a), Maj128(a, b, c2))
+
+                h = g; g = f; f = e; e = addArrays128(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays128(T1, T2, templateVar)
+            }
+
+            return addArrays128(H, a, templateVar)
+        }
+
+        const sha256DSL128 = (L, ctx, templateVar = 1, rounds = 128) => {
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL128FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
+        }
+
         //------------------------------------------------------
+        
 
         console.log(":::: REGRESSION TESTS ::::")
         { 
@@ -1755,8 +2205,8 @@
 
         const cfgStart = {
             rounds: 2,
-            bits: 2,
-            toy: true,
+            inputBits: 2,
+            toy: "sha8",
             output: 'xxx0xxxx',
             stepOver: false,
             reportRate: 10000,
@@ -1797,15 +2247,22 @@
 
                 
                 const rounds = cfg.rounds // 5 rounds and 4 bits works well
-                const bits = cfg.bits
+                const bits = cfg.inputBits
 
-                const greet = `sha${cfg.toy ? '8' : '256'} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+                const greet = `${cfg.toy} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
                 shaout(greet, "pink")
 
                 progress("starting...", "cyan")
                 shaout(`${greet} preparing query for the solver...`, "pink")
 
-                const hash = cfg.toy ? sha256DSL8(bits, ctx3, 1, rounds) : sha256DSL(bits, ctx3, 1, rounds)
+                const hash = ({
+                    sha4: () => sha256DSL4(bits, ctx3, 1, rounds),
+                    sha8: () => sha256DSL8(bits, ctx3, 1, rounds),
+                    sha16: () => sha256DSL16(bits, ctx3, 1, rounds),
+                    sha32: () => sha256DSL32(bits, ctx3, 1, rounds),
+                    sha64: () => sha256DSL64(bits, ctx3, 1, rounds),
+                    sha256: () => sha256DSL(bits, ctx3, 1, rounds)
+                })[cfg.toy]()
                 
                 const allquery = []
 
