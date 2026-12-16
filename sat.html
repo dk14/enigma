@@ -1,13 +1,18 @@
 <html>
     <body></body>
 
-    <script>
-        window.enableWebWorker = false
+    <script id="workerHelper">
+
+        const isWorker = () => {try{window} catch (e) {return true}; return false}
+
+        enableWebWorker = true
+
+        const root = isWorker() ? self : window
 
         if (enableWebWorker) {
-            window.awaitWorkerFramework = new Promise(complete => {
+            root.awaitWorkerFramework = new Promise(complete => {
                 const cancel = setInterval(() => {
-                    if (window.workerFrameworkReady) {
+                    if (root.workerFrameworkReady) {
                         complete()
                         clearInterval(cancel)
                     }
@@ -15,10 +20,9 @@
                 }, 100)
             })
 
-        } else {
-            self.awaitWorkerFramework = new Promise(complete => {
+            root.awaitInitialRegistrations = new Promise(complete => {
                 const cancel = setInterval(() => {
-                    if (self.workerFrameworkReady) {
+                    if (root.initialRegistrations) {
                         complete()
                         clearInterval(cancel)
                     }
@@ -26,40 +30,48 @@
                 }, 100)
             })
 
+            if (!isWorker()) {
+                window.awaitWorker = new Promise(complete => {
+                    const cancel = setInterval(() => {
+                        if (window.workerReady) {
+                            complete()
+                            clearInterval(cancel)
+                        }
+
+                    }, 100)
+                })
+
+
+            } else {
+                self.awaitPage = new Promise(complete => {
+                    const cancel = setInterval(() => {
+                        if (self.pageReady) {
+                            complete()
+                            clearInterval(cancel)
+                        }
+
+                    }, 100)
+                })
+
+            }
         }
-
         
     </script>
 
-    <script id="workerHelper">
-        const isWorker = () => {try{window} catch (e) {return true}; return false}
-        if (isWorker()) self.enableWebWorker = true
-    
-    </script>
-
-    <script id="UI communication example">
-
-        //todo: adapt p() and input() for web-workers
-
-        if (enableWebWorker) {
-            (async () => {
-
-                await awaitWorkerFramework
-
-                const res = await callWorkerFunction('helloWWW', 'HolaWWW')
-                console.log("result from WWW = " + res)
-
-                const res2 = await callWorkerFunction('helloWWW', 'Hola Hola WWW')
-                console.log("result2 from WWW = " + res)
-
-            })()
-
-        }
-
-    </script>
     <script id="UI-framework">
-            document.body.style.backgroundColor = "black"
-        const p = () => {
+
+        //todo sync communication
+        if (!isWorker()) document.body.style.backgroundColor = "black"
+
+        const p = async () => {
+
+            if (enableWebWorker && isWorker()) {
+                const lambdaRef = await callPageFunction('p', {})
+                return (text, color = "green") => {
+                    callPageFunction(lambdaRef, {text, color})
+                }
+            }
+
             const pre = document.createElement("pre")
             pre.style.userSelect = "none"
             pre.style.color = "green"
@@ -70,66 +82,87 @@
             }
         }
 
-        const input = (defaultv, interrupt, color = 'green', rows = 5, btntext = 'SOLVE', btn2text = 'CANCEL') => {
+        let workerLambdaCounter = 0
+
+        const input = async (defaultv, interrupt, color = 'green', rows = 5, btntext = 'SOLVE', btn2text = 'CANCEL') => {
+
+            if (enableWebWorker && isWorker()) {
+                workerLambdaCounter++
+
+                const interruptRef = `${workerLambdaCounter}`
+
+                registerWorkerFunction(interruptRef, (datum) => {interrupt()})
+
+                const lambdaRef = await callPageFunction('input', {defaultv, interrupt: interruptRef, color, rows, btntext, btn2text})
+
+                return async (handler) => {
+                    workerLambdaCounter++
+
+                    const handlerRef = `${workerLambdaCounter}`
+
+                    registerWorkerFunction(handlerRef, async (datum) => {await handler(datum.parsed)})
+
+                    await callPageFunction(lambdaRef, {handler: handlerRef})
+                }
+            } 
+
+            const text = document.createElement('textarea')
+            text.value = JSON.stringify(defaultv, null, 2)
+            text.rows = rows
+            text.style.backgroundColor = 'black'
+            text.style.width = '100%'
+            text.style.color = color
+            text.style.border = `2px solid ${color}`
+            text.style.outline = 'none'
+            text.style.overflow = 'hidden'
+            text.style.resize = 'none'
+            text.style.display = 'block'
+            text.style.minHeight = '150px'
+            text.style.boxSizing = 'border-box'
+
+            text.style.height = text.scrollHeight + 'px'
+
+            document.body.appendChild(text)
+
+            const div = document.createElement('div')
+            div.style.display = 'block'
+            div.style.width = "100 px"
+
+            const btn = document.createElement('btn')
+            btn.textContent = btntext
+            
+            btn.style.display = 'block'
+            btn.style.backgroundColor = 'black'
+            btn.style.color = color
+            btn.style.border = `2px solid ${color}`
+            btn.style.outline = 'none'
+            btn.style.textAlign = 'center'
+
+            
+            btn.style.boxSizing = 'border-box'
+            btn.style.width = "100 px"
+
+            div.appendChild(btn)
+            document.body.appendChild(div)
+
+            //--------------
+
+            const btn2 = document.createElement('btn')
+            btn2.textContent = btn2text
+            
+            btn2.style.display = 'none'
+            btn2.style.backgroundColor = 'black'
+            btn2.style.color = "red"
+            btn2.style.border = `2px solid red`
+            btn2.style.outline = 'none'
+            btn2.style.textAlign = 'center' 
+            btn2.style.boxSizing = 'border-box'
+            btn2.style.width = "100 px"
+
+            div.appendChild(btn2)
+
             return async (handler) => {
-                const text = document.createElement('textarea')
-                text.value = JSON.stringify(defaultv, null, 2)
-                text.rows = rows
-                text.style.backgroundColor = 'black'
-                text.style.width = '100%'
-                text.style.color = color
-                text.style.border = `2px solid ${color}`
-                text.style.outline = 'none'
-                text.style.overflow = 'hidden'
-                text.style.resize = 'none'
-                text.style.display = 'block'
-                text.style.minHeight = '150px'
-                text.style.boxSizing = 'border-box'
-
-                text.style.height = text.scrollHeight + 'px'
-
-                document.body.appendChild(text)
-
-                const div = document.createElement('div')
-                div.style.display = 'block'
-                div.style.width = "100 px"
-
-                const btn = document.createElement('btn')
-                btn.textContent = btntext
-               
-                btn.style.display = 'block'
-                btn.style.backgroundColor = 'black'
-                btn.style.color = color
-                btn.style.border = `2px solid ${color}`
-                btn.style.outline = 'none'
-                btn.style.textAlign = 'center'
-
                 
-                btn.style.boxSizing = 'border-box'
-                btn.style.width = "100 px"
-
-                div.appendChild(btn)
-                document.body.appendChild(div)
-
-                //--------------
-
-                const btn2 = document.createElement('btn')
-                btn2.textContent = btn2text
-               
-                btn2.style.display = 'none'
-                btn2.style.backgroundColor = 'black'
-                btn2.style.color = "red"
-                btn2.style.border = `2px solid red`
-                btn2.style.outline = 'none'
-                btn2.style.textAlign = 'center'
-
-
-
-                
-                btn2.style.boxSizing = 'border-box'
-                btn2.style.width = "100 px"
-
-                div.appendChild(btn2)
             
                 let parsed = defaultv
 
@@ -178,11 +211,59 @@
                 }
 
                 btn.addEventListener('click', action)
-
                 if (interrupt) btn2.addEventListener('click', interrupt)
 
                 await action()
             }
+
+        }
+
+        if (enableWebWorker && !isWorker()) {
+            (async () => {
+                await awaitWorkerFramework
+
+                let lambdaCounter = 0
+                
+                registerPageFunction('p', async (datum) => {
+                    const lambda = await p()
+
+                    lambdaCounter++
+
+                    registerPageFunction(`${lambdaCounter}`, async (datum) => {
+                        const result = lambda(datum.text, datum.color)
+                        return "updated"
+                    })
+
+                    return `${lambdaCounter}`
+                });
+
+                registerPageFunction('input', async (datum) => {
+
+                    const interrupt = async () => {
+                        await callWorkerFunction(datum.interrupt, {})
+                    }
+
+                    const lambda = await input(datum.defaultv, interrupt, datum.color ?? 'green', datum.rows ?? 5, datum.btntext ?? 'SOLVE', datum.btn2text ?? 'CANCEL')
+
+                    lambdaCounter++
+
+                    registerPageFunction(`${lambdaCounter}`, async (datumLambda) => {
+
+                        const handler = async (parsed) => {
+                            await callWorkerFunction(datumLambda.handler, {parsed})
+                        }
+                        const result = lambda(handler)
+                        return "updated"
+                    })
+
+                    return `${lambdaCounter}`
+                });
+
+                window.initialRegistrations = true
+
+            })()
+            
+
 
         }
     </script>
@@ -242,6 +323,7 @@
                     (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (a.xhash - b.xhash)))
 
         const collapse = (exp) => {
+            if (globalCtx.interrupt) throw "interrupted!"
 
             if (globalCtx.disableConstants) return exp
             if (!exp.op) return exp
@@ -271,6 +353,7 @@
         
 
         const constants = (exp) => {
+            if (globalCtx.interrupt) throw "interrupted!"
             if (globalCtx.disableConstants) return exp
             if (!exp.op || (exp.exp && !exp.exp().op)) return exp
 
@@ -313,6 +396,7 @@
         const and = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
+            if (globalCtx.interrupt) throw "interrupted!"
 
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
@@ -340,6 +424,8 @@
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
 
+            if (globalCtx.interrupt) throw "interrupted!"
+
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
 
@@ -365,6 +451,9 @@
         const not = (exp) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
+
+            if (globalCtx.interrupt) throw "interrupted!"
+
             return collapse(constants({
                 op: 'not',
                 exp: () => exp,
@@ -378,16 +467,58 @@
                 xhash: (exp.xhash ?? (exp.id ?? exp) ^ seed)
             }))
         }
+    
 
 
 
     </script>
-    <script id="dsl-extras">
+    <script id="dsl-high">
+        // High-level DSL for algorithms
 
-        //EXTRAS: semantical optimisation
+        const xor = (a, b) => or(and(a, not(b)), and(not(a), b))
+        const allocateArray = (n, ctx) => Array(n).fill(0).map(x => v(ctx))
+        const appendArrays = (arr1, arr2) => [...arr1, ...arr2]
+        const andArrays = (arr1, arr2) => arr1.map((x, i) => and(x, arr2[i]))
+        const orArrays = (arr1, arr2) => arr1.map((x, i) => or(x, arr2[i]))
+        const xorArrays = (arr1, arr2) => arr1.map((x, i) => xor(x, arr2[i]))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+        const shiftArray = (arr, k) => arr.map((x, i) => arr[x+k] ?? 0)
+        const numberToArray = (num, k, templateVar = 1) => num.toString(2).padStart(k, '0').split('').map(x => x === '1' ? one(templateVar) : zero(templateVar)).reverse()
+        const numberToInput = (num, k, templateVar = 1) => num.toString(2).padStart(k, '0').split('').map(x => x === '1').reverse()
+        
+        const eqArrays = (arr1, arr2) => and(...arr1.map((x, i) => not(xor(x, arr2[i]))))
+
+        function xorMany(...arrs) {
+            let acc = arrs[0];
+            for (let k = 1; k < arrs.length; k++) {
+                acc = acc.map((x, i) => xor(x, arrs[k][i]));
+            }
+            return acc;
+        }
+
+
+        const solutionToNum = (exp) => {
+            if (!exp) return undefined
+            const n = Math.max(...(compactify(exp).data().map(x => isVal(x) ? x : x.exp())))
+            const bitarray = []
+
+            compactify(exp).data().forEach(x => {
+                if (isVal(x)) bitarray[n - x + 1] = 1
+                if (isNotVal(x)) bitarray[n - x.exp() + 1] = 0 
+            })
+
+            for (let i = 0; i < n; i++) {
+                if (!bitarray[i]) bitarray[i] = 0
+            }
+            const str = bitarray.map(x => x.toString()).join('')
+            const res = parseInt(str, 2)
+            return res.toString() === 'NaN' ? show(exp) : res
+        }
+
+        
+    
 
         const compactify = (exp) => {
-
+            if (globalCtx.interrupt) throw "interrupted!"
             if (exp.op === 'not' && exp.exp().op === undefined) return exp
             if (!exp.op) return exp   
             if (exp.op === 'not') return {...exp, exp: compactify(exp.exp())}
@@ -398,11 +529,8 @@
                 ...exp,
                 data: () => exp.data().map(subexp => predicate(subexp) ? compactify(subexp).data() : compactify(subexp)).flat()
             }
-
-
-            return exp
         }
-        
+
         function dedupById(list, idFunction, eqFunction) {
             if (!eqFunction) eqFunction = (a, b) => idFunction(a) === idFunction(b)
 
@@ -419,6 +547,12 @@
 
             return result;
         }
+
+    </script>
+
+    <script id="dsl-extras">
+
+        //EXTRAS: semantical optimisation
 
         const enumerateNodes = (exp, seen = new Map())  => {
             if (seen.has(exp.id ?? exp)) return seen
@@ -471,86 +605,6 @@
             return true
 
         }
-
-    </script>
-    <script id="dsl-high">
-        // High-level DSL for algorithms
-
-        const xor = (a, b) => {
-            return or(and(a, not(b)), and(not(a), b))
-        }
-
-        const allocateArray = (n, ctx) => {
-            return Array(n).fill(0).map(x => v(ctx))
-        }
-
-        const appendArrays = (arr1, arr2) => {
-            return [...arr1, ...arr2]
-        }
-
-        const andArrays = (arr1, arr2) => {
-            return arr1.map((x, i) => and(x, arr2[i]))
-        }
-
-        const orArrays = (arr1, arr2) => {
-            return arr1.map((x, i) => or(x, arr2[i]))
-        }
-
-        const xorArrays = (arr1, arr2) => {
-            return arr1.map((x, i) => xor(x, arr2[i]))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
-        }
-
-        const shiftArray = (arr, k) => {
-            return arr.map((x, i) => arr[x+k] ?? 0)
-        }
-
-        const numberToArray = (num, k, templateVar = 1) => {
-            return num.toString(2).padStart(k, '0').split('').map(x => x === '1' ? one(templateVar) : zero(templateVar)).reverse()
-        }
-
-        const numberToInput = (num, k, templateVar = 1) => {
-            return num.toString(2).padStart(k, '0').split('').map(x => x === '1').reverse()
-        }
-
-        function xorMany(...arrs) {
-            let acc = arrs[0];
-            for (let k = 1; k < arrs.length; k++) {
-                acc = acc.map((x, i) => xor(x, arrs[k][i]));
-            }
-            return acc;
-        }
-
-
-        const solutionToNum = (exp) => {
-            if (!exp) return undefined
-            const n = Math.max(...(compactify(exp).data().map(x => isVal(x) ? x : x.exp())))
-            const bitarray = []
-            compactify(exp).data().forEach(x => {
-                if (isVal(x)) {
-                    bitarray[n - x + 1] = 1
-                }
-                if (isNotVal(x)) {
-                    bitarray[n - x.exp() + 1] = 0
-                }
-            })
-
-            for (let i = 0; i < n; i++) {
-                if (!bitarray[i]) {
-                    bitarray[i] = 0
-                }
-            }
-            const str = bitarray.map(x => x.toString()).join('')
-            //console.log(compactify(exp).data())
-            const res = parseInt(str, 2)
-            return res.toString() === 'NaN' ? show(exp) : res
-        }
-
-        const eqArrays = (arr1, arr2) => {  
-            return and(...arr1.map((x, i) => not(xor(x, arr2[i]))))
-        }
-
-
-
 
     </script>
     <script id="solver-memoization">
@@ -689,54 +743,9 @@
     }
 
     </script>
-    <script id="solver-streams">
-        //streams
-        function* product(gen1, gen2) {
-            let iterator1 = gen1.next();
-            let iterator2 = gen2.next();
+    <script id="solver">
 
-            while (!iterator1.done && !iterator2.done) {
-                yield [iterator1.value, iterator2.value];
-
-                iterator1 = gen1.next();
-                iterator2 = gen2.next();
-            }
-        }
-
-        const wrapexception = (f) => {
-            let res = undefined
-            try {
-                res = f()
-            } catch (e) {
-                if (typeof result === 'number') return i
-            }
-            return res
-        }
-
-
-        const unwrap = (factory) => {
-            const probe = factory()
-            const probed = probe.next()
-            if (probed.done) {
-                return probed.value
-            } else return factory()
-        }
-
-        const wrap = (value) => {
-            function *unit() {
-                yield value
-            }
-            return unit
-        }
-
-        const wrapfinal = (value) => {
-            function *unit() {
-                return value
-            }
-            return unit()
-        }
-
-         const tick = () => Promise.resolve();
+        const tick = () => Promise.resolve();
 
         const flatMap = (async function*(g1, g2, handler = () => {}) {
             let count = 0
@@ -752,29 +761,6 @@
                 handler()
             }
         })
-
-       
-
-        const flat = async function*(g) {
-            while (true) {
-                await tick(); // <-- unwind stack BEFORE calling g.next()
-                let outer = await g.next();
-                if (outer.done) break;
-
-                let innerG = outer.value;
-                while (true) {
-                    await tick(); // <-- unwind BEFORE calling innerG.next()
-                    let inner = await innerG.next();
-                    if (inner.done) break;
-                    yield inner.value;
-                }
-            }
-        };
-
-
-        
-    </script>
-    <script id="solver">
 
         const syntheticNot = exp => {
             return {
@@ -806,10 +792,11 @@
             }
         }
 
-         const denot = (exp) => {
+        const denot = (exp) => {
+            if (globalCtx.interrupt) throw "interrupted!"
+
             if (exp.negative !== undefined && (exp.op === 'or' || exp.op === 'and')) throw "only synthetic NOT allowed"
             
-
             if (exp.negative !== undefined && (exp.op === 'not' && exp.exp().op !== undefined)) {
 
                 if (!exp.synthetic) throw "only synthetic should be here"
@@ -899,12 +886,12 @@
             return result
         }
         
-        const progress = p()
+        const progress =  () => globalCtx.progress ?? (() => {})
 
         const progressStats = async () => {
-                if (globalCtx.interrupt) throw "interrupted!"
-                progress(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`)
-                await new Promise(r => setTimeout(r, 0))
+            if (globalCtx.interrupt) throw "interrupted!"
+            progress()(`ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`, "cyan")
+            await new Promise(r => setTimeout(r, 0))
         }
 
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
@@ -929,9 +916,6 @@
 
         }
 
-//issues: toSolve not dedupped (EXP EXP blow), 
-//poly-k todo: recoverGenVar is dead code, no memoization for genvar effectively
-// if (k==underined, aka root or): should pass s.result, should propagate s.pos and s.neg
         async function* solveG (exp, posPrefix = [], negPrefix = [], k = undefined, nesting = 0) {
 
             if (!globalCtx.ticks) globalCtx.ticks = 0
@@ -942,8 +926,6 @@
             const snapPos = [...posPrefix]
             const snapNeg = [...negPrefix]
 
-            
-            
             const mm = memoized(exp, snapPos, snapNeg, k)
 
             if (mm.hit) {
@@ -969,7 +951,7 @@
                 return res
             }
 
-            const finishall = (r) => {
+            const finishall = (r) => { 
                 finishMemoize(exp, snapPos, snapNeg, k)  
             }
 
@@ -1311,25 +1293,14 @@
  
     <script id="solver-tests">
     (async () => {
-        const greeting = p()
-        greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit], <a href='https://doomsdayexplorer.online' style='color: white'>[project]</a> <a href='https://enigma.doomsdayexplorer.online' style='color: white'>[enigma-enumerator]</a> <a href='https://github.com/dk14/enigma' style='color: white'>[github]</a> <a href='https://crypto.doomsdayexplorer.online/front#benefits' style='color:white'>[donate]</a>", "pink")
+        const greeting = await p()
+        greeting("lazy-DAG-DNF SAT solver [demo, sha8-bit]<br/><br/><a href='https://doomsdayexplorer.online' style='color: white'>[project]</a> <a href='https://enigma.doomsdayexplorer.online' style='color: white'>[enigma-enumerator]</a> <a href='https://github.com/dk14/enigma' style='color: white'>[github]</a> <a href='https://crypto.doomsdayexplorer.online/front#benefits' style='color:white'>[donate]</a>", "pink")
 
-
-        const solveTest = p()
-
+        const solveTest = await p()
         solveTest("solve trivial EQ ARRAYS...")
-
-       //await new Promise(r => setTimeout(r, 0))
-
         const input = 30
         const ctx2 = await acquireCtx()
         const arrExp = eqArrays(allocateArray(5, ctx2), numberToArray(input, 5))
-
-        //console.log(show((denot(arrExp))))
-        //console.log(show(denot(arrExp)))
-        //console.log(denot(arrExp).op)
-
-
         const solution = await solve(denot(arrExp))
 
         const okay = solutionToNum(solution) === input
@@ -1338,1095 +1309,720 @@
         
         await releaseCtx(ctx2)
 
-        //await new Promise(r => setTimeout(r, 0))
-
     })()
         
 
     </script>
     <script id="SHA">
-        // ---------- bit helpers ----------
-// bit = true = 1, false = 0, MSB first
 
-function hexToBits(hex) {
-     const bits = [];
-    for (const ch of hex) {
-        const n = parseInt(ch, 16);
-        for (let i = 3; i >= 0; i--) bits.push(((n >> i) & 1) === 1);
-    }
-    return bits;
-}
-
-function bitsToHex(bits) {
-    let hex = '';
-    for (let i = 0; i < bits.length; i += 4) {
-    let n = 0;
-    for (let j = 0; j < 4; j++) n = (n << 1) | (bits[i + j] ? 1 : 0);
-    hex += n.toString(16);
-  }
-  return hex;
-}
-
-function cloneBits(b) { return b.slice(); }
-
-// ---------- 32-bit word ops, word = 32 booleans, MSB first ----------
-function xorBits(a, b) { return a.map((v, i) => v !== b[i]); }
-function andBits(a, b) { return a.map((v, i) => v && b[i]); }
-function notBits(a) { return a.map(v => !v); }
-
-function rotr(word, n) {
-    // rotate right by n
-    return word.slice(32 - n).concat(word.slice(0, 32 - n));
-}
-
-function shr(word, n) {
-    // shift right, fill with false
-    const out = new Array(32).fill(false);
-    for (let i = 0; i < 32 - n; i++) out[i + n] = word[i];
-    return out;
-}
-
-function addBits(...words) {
-    // add any number of 32-bit words, mod 2^32
-    let carry = 0;
-    const out = new Array(32).fill(false);
-    for (let i = 31; i >= 0; i--) {
-        let sum = carry;
-        for (const w of words) if (w[i]) sum++;
-        out[i] = (sum % 2) === 1;
-        carry = Math.floor(sum / 2);
-    }
-    return out;
-}
-
-// ---------- SHA-256 logical functions ----------
-function Ch(x, y, z) {
-     // (x AND y) XOR ((NOT x) AND z)
-    return xorBits(andBits(x, y), andBits(notBits(x), z));
-}
-function Maj(x, y, z) {
-    return xorBits(xorBits(andBits(x, y), andBits(x, z)), andBits(y, z));
-}
-function Sigma0(x) { return xorBits(xorBits(rotr(x, 2), rotr(x, 13)), rotr(x, 22)); }
-function Sigma1(x) { return xorBits(xorBits(rotr(x, 6), rotr(x, 11)), rotr(x, 25)); }
-function sigma0(x) { return xorBits(xorBits(rotr(x, 7), rotr(x, 18)), shr(x, 3)); }
-function sigma1(x) { return xorBits(xorBits(rotr(x, 17), rotr(x, 19)), shr(x, 10)); }
-
-// ---------- constants, as bits ----------
-const K_HEX = [
- '428a2f98','71374491','b5c0fbcf','e9b5dba5','3956c25b','59f111f1','923f82a4','ab1c5ed5',
- 'd807aa98','12835b01','243185be','550c7dc3','72be5d74','80deb1fe','9bdc06a7','c19bf174',
- 'e49b69c1','efbe4786','0fc19dc6','240ca1cc','2de92c6f','4a7484aa','5cb0a9dc','76f988da',
- '983e5152','a831c66d','b00327c8','bf597fc7','c6e00bf3','d5a79147','06ca6351','14292967',
- '27b70a85','2e1b2138','4d2c6dfc','53380d13','650a7354','766a0abb','81c2c92e','92722c85',
- 'a2bfe8a1','a81a664b','c24b8b70','c76c51a3','d192e819','d6990624','f40e3585','106aa070',
- '19a4c116','1e376c08','2748774c','34b0bcb5','391c0cb3','4ed8aa4a','5b9cca4f','682e6ff3',
- '748f82ee','78a5636f','84c87814','8cc70208','90befffa','a4506ceb','bef9a3f7','c67178f2'
-];
-const H0_HEX = ['6a09e667','bb67ae85','3c6ef372','a54ff53a','510e527f','9b05688c','1f83d9ab','5be0cd19'];
-const K = K_HEX.map(hexToBits);
-
-// ---------- helpers for length ----------
-function intToBits64(n) {
-  // n = bit length, < 2^53 for JS, output 64 bits MSB first
-  const bits = new Array(64).fill(false);
-  let val = n;
-  for (let i = 63; i >= 0; i--) {
-    bits[i] = (val % 2) === 1;
-    val = Math.floor(val / 2);
-  }
-  return bits;
-}
-
-// ---------- main SHA-256 ----------
-function sha256Bits(messageBits) {
-  // messageBits: Array<boolean>
-  const L = messageBits.length;
-
-  // 1. Padding: append 1, then k zeros, then 64-bit length
-  const padded = messageBits.slice();
-  padded.push(true);
-  // k = smallest >=0 such that (L + 1 + k) % 512 == 448
-  const k = (448 - ((L + 1) % 512) + 512) % 512;
-  for (let i = 0; i < k; i++) padded.push(false);
-  padded.push(...intToBits64(L));
-
-  // 2. Initial hash
-  let H = H0_HEX.map(hexToBits);
-
-  // 3. Process each 512-bit chunk
-  for (let chunkStart = 0; chunkStart < padded.length; chunkStart += 512) {
-    const chunk = padded.slice(chunkStart, chunkStart + 512);
-
-    // W[0..63], each 32 bits
-    const W = [];
-    for (let t = 0; t < 16; t++) {
-      W.push(chunk.slice(t * 32, t * 32 + 32));
-    }
-    for (let t = 16; t < 64; t++) {
-      W.push(addBits(sigma1(W[t - 2]), W[t - 7], sigma0(W[t - 15]), W[t - 16]));
+    function hexToBits(hex) {
+        const bits = [];
+        for (const ch of hex) { const n = parseInt(ch, 16); for (let i = 3; i >= 0; i--) bits.push(((n >> i) & 1) === 1);}
+        return bits;
     }
 
-    let a = cloneBits(H[0]);
-    let b = cloneBits(H[1]);
-    let c = cloneBits(H[2]);
-    let d = cloneBits(H[3]);
-    let e = cloneBits(H[4]);
-    let f = cloneBits(H[5]);
-    let g = cloneBits(H[6]);
-    let h = cloneBits(H[7]);
-
-    for (let t = 0; t < 64; t++) {
-      const T1 = addBits(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
-      const T2 = addBits(Sigma0(a), Maj(a, b, c));
-      h = cloneBits(g);
-      g = cloneBits(f);
-      f = cloneBits(e);
-      e = addBits(d, T1);
-      d = cloneBits(c);
-      c = cloneBits(b);
-      b = cloneBits(a);
-      a = addBits(T1, T2);
+    function bitsToHex(bits) {
+        let hex = '';
+        for (let i = 0; i < bits.length; i += 4) { let n = 0; for (let j = 0; j < 4; j++) n = (n << 1) | (bits[i + j] ? 1 : 0); hex += n.toString(16);}
+        return hex;
     }
 
-    H[0] = addBits(H[0], a);
-    H[1] = addBits(H[1], b);
-    H[2] = addBits(H[2], c);
-    H[3] = addBits(H[3], d);
-    H[4] = addBits(H[4], e);
-    H[5] = addBits(H[5], f);
-    H[6] = addBits(H[6], g);
-    H[7] = addBits(H[7], h);
-  }
+    function cloneBits(b) { return b.slice(); }
 
-  // 4. Concatenate H
-  return [].concat(...H); // 256 booleans
-}
+    // ---------- 32-bit word ops, word = 32 booleans, MSB first ----------
+    function xorBits(a, b) { return a.map((v, i) => v !== b[i]); }
+    function andBits(a, b) { return a.map((v, i) => v && b[i]); }
+    function notBits(a) { return a.map(v => !v); }
+    function rotr(word, n) { return word.slice(32 - n).concat(word.slice(0, 32 - n));}
+    function shr(word, n) {
+        const out = new Array(32).fill(false);
+        for (let i = 0; i < 32 - n; i++) out[i + n] = word[i];
+        return out;
+    }
 
-function sha256dBits(messageBits) {
-  return sha256Bits(sha256Bits(messageBits));
-}
+    function addBits(...words) {
+        // add any number of 32-bit words, mod 2^32
+        let carry = 0;
+        const out = new Array(32).fill(false);
+        for (let i = 31; i >= 0; i--) {
+            let sum = carry;
+            for (const w of words) if (w[i]) sum++;
+            out[i] = (sum % 2) === 1;
+            carry = Math.floor(sum / 2);
+        }
+        return out;
+    }
 
-// ---------- utils for your block code ----------
-function stringToBits(str) {
-  const bits = [];
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    for (let j = 7; j >= 0; j--) bits.push(((code >> j) & 1) === 1);
-  }
-  return bits;
-}
-function reverseBytesBits(bits) {
-  // reverse byte order, keep bits inside byte
-  const out = [];
-  for (let i = bits.length - 8; i >= 0; i -= 8) {
-    out.push(...bits.slice(i, i + 8));
-  }
-  return out;
-}
+    // ---------- SHA-256 logical functions ----------
+    function Ch(x, y, z) { return xorBits(andBits(x, y), andBits(notBits(x), z));}
+    function Maj(x, y, z) { return xorBits(xorBits(andBits(x, y), andBits(x, z)), andBits(y, z));}
+    function Sigma0(x) { return xorBits(xorBits(rotr(x, 2), rotr(x, 13)), rotr(x, 22)); }
+    function Sigma1(x) { return xorBits(xorBits(rotr(x, 6), rotr(x, 11)), rotr(x, 25)); }
+    function sigma0(x) { return xorBits(xorBits(rotr(x, 7), rotr(x, 18)), shr(x, 3)); }
+    function sigma1(x) { return xorBits(xorBits(rotr(x, 17), rotr(x, 19)), shr(x, 10)); }
 
-// ---------- test ----------
+    // ---------- constants, as bits ----------
+    const K_HEX = [
+        '428a2f98','71374491','b5c0fbcf','e9b5dba5','3956c25b','59f111f1','923f82a4','ab1c5ed5',
+        'd807aa98','12835b01','243185be','550c7dc3','72be5d74','80deb1fe','9bdc06a7','c19bf174',
+        'e49b69c1','efbe4786','0fc19dc6','240ca1cc','2de92c6f','4a7484aa','5cb0a9dc','76f988da',
+        '983e5152','a831c66d','b00327c8','bf597fc7','c6e00bf3','d5a79147','06ca6351','14292967',
+        '27b70a85','2e1b2138','4d2c6dfc','53380d13','650a7354','766a0abb','81c2c92e','92722c85',
+        'a2bfe8a1','a81a664b','c24b8b70','c76c51a3','d192e819','d6990624','f40e3585','106aa070',
+        '19a4c116','1e376c08','2748774c','34b0bcb5','391c0cb3','4ed8aa4a','5b9cca4f','682e6ff3',
+        '748f82ee','78a5636f','84c87814','8cc70208','90befffa','a4506ceb','bef9a3f7','c67178f2'
+    ];
+    const H0_HEX = ['6a09e667','bb67ae85','3c6ef372','a54ff53a','510e527f','9b05688c','1f83d9ab','5be0cd19'];
+    const K = K_HEX.map(hexToBits);
+
+    // ---------- helpers for length ----------
+    function intToBits64(n) {
+        // n = bit length, < 2^53 for JS, output 64 bits MSB first
+        const bits = new Array(64).fill(false);
+        let val = n;
+        for (let i = 63; i >= 0; i--) {
+            bits[i] = (val % 2) === 1;
+            val = Math.floor(val / 2);
+        }
+        return bits;
+    }
+
+    // ---------- main SHA-256 ----------
+    function sha256Bits(messageBits) { // messageBits: Array<boolean>
+        const L = messageBits.length;
+
+        // 1. Padding: append 1, then k zeros, then 64-bit length
+        const padded = messageBits.slice();
+        padded.push(true);
+        // k = smallest >=0 such that (L + 1 + k) % 512 == 448
+        const k = (448 - ((L + 1) % 512) + 512) % 512;
+        for (let i = 0; i < k; i++) padded.push(false);
+        padded.push(...intToBits64(L));
+
+        // 2. Initial hash
+        let H = H0_HEX.map(hexToBits);
+
+        // 3. Process each 512-bit chunk
+        for (let chunkStart = 0; chunkStart < padded.length; chunkStart += 512) {
+            const chunk = padded.slice(chunkStart, chunkStart + 512);
+
+            const W = [];
+            for (let t = 0; t < 16; t++) { W.push(chunk.slice(t * 32, t * 32 + 32));}
+            for (let t = 16; t < 64; t++) {W.push(addBits(sigma1(W[t - 2]), W[t - 7], sigma0(W[t - 15]), W[t - 16]));}
+
+            let a = cloneBits(H[0]);
+            let b = cloneBits(H[1]);
+            let c = cloneBits(H[2]);
+            let d = cloneBits(H[3]);
+            let e = cloneBits(H[4]);
+            let f = cloneBits(H[5]);
+            let g = cloneBits(H[6]);
+            let h = cloneBits(H[7]);
+
+            for (let t = 0; t < 64; t++) {
+            const T1 = addBits(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
+            const T2 = addBits(Sigma0(a), Maj(a, b, c));
+            h = cloneBits(g);
+            g = cloneBits(f);
+            f = cloneBits(e);
+            e = addBits(d, T1);
+            d = cloneBits(c);
+            c = cloneBits(b);
+            b = cloneBits(a);
+            a = addBits(T1, T2);
+            }
+
+            H[0] = addBits(H[0], a);
+            H[1] = addBits(H[1], b);
+            H[2] = addBits(H[2], c);
+            H[3] = addBits(H[3], d);
+            H[4] = addBits(H[4], e);
+            H[5] = addBits(H[5], f);
+            H[6] = addBits(H[6], g);
+            H[7] = addBits(H[7], h);
+        }
+
+        // 4. Concatenate H
+        return [].concat(...H); // 256 booleans
+    }
+
+    function sha256dBits(messageBits) {return sha256Bits(sha256Bits(messageBits));}
+
+    // ---------- utils for your block code ----------
+    function stringToBits(str) {
+        const bits = [];
+        for (let i = 0; i < str.length; i++) {
+            const code = str.charCodeAt(i);
+            for (let j = 7; j >= 0; j--) bits.push(((code >> j) & 1) === 1);
+        }
+        return bits;
+    }
+    function reverseBytesBits(bits) {
+        // reverse byte order, keep bits inside byte
+        const out = [];
+        for (let i = bits.length - 8; i >= 0; i -= 8) {
+            out.push(...bits.slice(i, i + 8));
+        }
+        return out;
+    }
+
+    function arrayBufferToHexString(buffer) {
+        let hexString = '';
+        const array = new Uint8Array(buffer); 
+        for (let i = 0; i < array.length; i++) {
+            const hex = array[i].toString(16).padStart(2, '0');
+            hexString += hex;
+        }
+
+        return hexString;
+    }
+
+    const testHash = async () => {
+        const message = 'abc'
+        const emptyHash = sha256Bits([]);
+        console.log('sha256("") =', bitsToHex(emptyHash));
+        // e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+        const abcHash = sha256Bits(stringToBits('abc'));
+        console.log('sha256("abc") =', bitsToHex(abcHash));
+        // ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 
 
-function arrayBufferToHexString(buffer) {
-  let hexString = '';
-  const array = new Uint8Array(buffer); // Convert to Uint8Array for easier access
+        const crypto = window.crypto || window.msCrypto; // Cross-browser compatibility
+        const hashData = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
 
-  for (let i = 0; i < array.length; i++) {
-    // Use hexadecimal representation of each byte
-    const hex = array[i].toString(16).padStart(2, '0'); // Pad with '0' if needed
-    hexString += hex;
-  }
+        console.log(arrayBufferToHexString(hashData))
 
-  return hexString;
-}
+    }
 
-const testHash = async () => {
-    const message = 'abc'
-    const emptyHash = sha256Bits([]);
-    console.log('sha256("") =', bitsToHex(emptyHash));
-    // e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-
-    const abcHash = sha256Bits(stringToBits('abc'));
-    console.log('sha256("abc") =', bitsToHex(abcHash));
-    // ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
-
-    //const abcDouble = sha256dBits(stringToBits(message));
-    //console.log('sha256d("abc") =', bitsToHex(abcDouble));
-
-
-  const crypto = window.crypto || window.msCrypto; // Cross-browser compatibility
-  const hashData = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(message));
-
-  console.log(arrayBufferToHexString(hashData))
-
-}
-
-testHash()
+    if (!isWorker()) testHash()
 
 
     </script>
     <script id="SHA-tests">
-         if (!isWorker() && window.enableWebWorker) throw "worker mode";
-
-const testSha = async () => {
     
-    // ---------- Fixed shift / rotate, your shiftArray had a bug ----------
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
-    // arr is MSB first, length 32. shr fills with zero, rotr wraps.
+    const testSha = async () => {
 
-    const notArrays = (arr) => arr.map((x) => not(x));
-
-    const shrArrays = (arr, k, templateVar = 1) => {
-
-        const z = zero(templateVar);
-        return [...Array(k).fill(z), ...arr.slice(0, 32 - k)];
-
-    };
-
-    const rotrArrays = (arr, k) => {
-
-        return [...arr.slice(32 - k), ...arr.slice(0, 32 - k)];
-
-    };
-
-
-
-    // ---------- Addition, 2-bit full adder ----------
-
-    // a + b + carry_in = 0..3, needs 2 bits: [carry_out, sum]
-
-    const addBit = (a, b, carry_in) => {
-
-        const aXorB = xor(a, b);
-        const sum = xor(aXorB, carry_in);
-        const carry_out = or(and(a, b), and(carry_in, aXorB));
-        return [carry_out, sum];
-
-    };
-
-
-
-    const addArrays = (arr1, arr2, templateVar = 1) => {
-
-        const out = new Array(32);
-        let carry = zero(templateVar);
-
-        for (let i = 31; i >= 0; i--) {
-            const [carry_out, sum] = addBit(arr1[i], arr2[i], carry);
-            out[i] = sum;
-            carry = carry_out;
+        if (isWorker()) {
+            await awaitWorkerFramework
+            self.initialRegistrations = true
+            await self.pageReady
         }
 
-        return out; // mod 2^32, final carry dropped
+        //-------------------SHA-256 AST-------------------------------
+        const notArrays = (arr) => arr.map((x) => not(x));
 
-    };
+        const shrArrays = (arr, k, templateVar = 1) => [...Array(k).fill(zero(templateVar)), ...arr.slice(0, 32 - k)];
 
+        const rotrArrays = (arr, k) => [...arr.slice(32 - k), ...arr.slice(0, 32 - k)];
 
+        const addBit = (a, b, carry_in) => {
+            const aXorB = xor(a, b);
+            const sum = xor(aXorB, carry_in);
+            const carry_out = or(and(a, b), and(carry_in, aXorB));
+            return [carry_out, sum];
+        };
 
-    const addManyArrays = (...arrs) => {
-        let acc = arrs[0];
-        for (let k = 1; k < arrs.length; k++) acc = addArrays(acc, arrs[k]);
-        return acc;
-    };
+        const addArrays = (arr1, arr2, templateVar = 1) => {
+            const out = new Array(32);
+            let carry = zero(templateVar);
 
+            for (let i = 31; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry);
+                out[i] = sum;
+                carry = carry_out;
+            }
+            return out;
+        };
 
+        const addManyArrays = (...arrs) => {
+            let acc = arrs[0];
+            for (let k = 1; k < arrs.length; k++) acc = addArrays(acc, arrs[k]);
+            return acc;
+        };
 
-    const Ch = (x, y, z) => {
-        return xorArrays(andArrays(x, y), andArrays(notArrays(x), z));
-    };
+        const Ch = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays(x), z));
+        const Maj = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z));
+        const Sigma0 = (x) => xorArrays(xorArrays(rotrArrays(x, 2), rotrArrays(x, 13)), rotrArrays(x, 22));
+        const Sigma1 = (x) => xorArrays(xorArrays(rotrArrays(x, 6), rotrArrays(x, 11)), rotrArrays(x, 25));
+        const sigma0 = (x, tv = 1) => xorArrays(xorArrays(rotrArrays(x, 7), rotrArrays(x, 18)), shrArrays(x, 3, tv));
+        const sigma1 = (x, tv = 1) => xorArrays(xorArrays(rotrArrays(x, 17), rotrArrays(x, 19)), shrArrays(x, 10, tv));
 
-    const Maj = (x, y, z) => {
-        return xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z));
-    };
+        const H_HEX = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
 
-    const Sigma0 = (x) => xorArrays(xorArrays(rotrArrays(x, 2), rotrArrays(x, 13)), rotrArrays(x, 22));
+        const sha256DSLFromBits = (messageBits, ctx, tv = 1, rounds = 64) => {
 
-    const Sigma1 = (x) => xorArrays(xorArrays(rotrArrays(x, 6), rotrArrays(x, 11)), rotrArrays(x, 25));
+            const L = messageBits.length;
+            const k = (448 - ((L + 1) % 512) + 512) % 512;
+            let padded = [...messageBits, one(tv)];
+            for (let i = 0; i < k; i++) padded.push(zero(tv));
+            padded = appendArrays(padded, numberToArray(L, 64, tv));
 
-    const sigma0 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays(x, 7), rotrArrays(x, 18)), shrArrays(x, 3, templateVar));
+            let H = H_HEX.map((n) => numberToArray(n, 32, tv));
+            const K = K_HEX.map((n) => numberToArray(parseInt(n, 16), 32, tv))
 
-    const sigma1 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays(x, 17), rotrArrays(x, 19)), shrArrays(x, 10, templateVar));
+            const numChunks = padded.length / 512;
 
+            for (let c = 0; c < numChunks; c++) {
+                const chunk = padded.slice(c * 512, (c + 1) * 512);
+                const W = [];
 
+                for (let t = 0; t < 16; t++) W.push(chunk.slice(t * 32, t * 32 + 32));
 
-    const H_HEX = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+                for (let t = 16; t < 64; t++) W.push(addManyArrays(sigma1(W[t - 2], tv), W[t - 7], sigma0(W[t - 15], tv), W[t - 16]));
 
-    // messageBits: Array<expr> length L, MSB first
+                let a = H[0], b = H[1], c2 = H[2], d = H[3];
+                let e = H[4], f = H[5], g = H[6], h = H[7];
 
-    // returns Array<expr> length 256, MSB first
+                for (let t = 0; t < rounds; t++) {
+                    const T1 = addManyArrays(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
+                    const T2 = addManyArrays(Sigma0(a), Maj(a, b, c2));
 
-    const sha256DSLFromBits = (messageBits, ctx, templateVar = 1, rounds = 64) => {
+                    h = g; g = f; f = e; e = addArrays(d, T1, tv); d = c2; c2 = b; b = a; a = addArrays(T1, T2, tv);
+                }
 
-        const L = messageBits.length;
-
-        // ---------- Padding ----------
-
-        // append 1, then k zeros, then L as 64-bit big-endian
-
-        const k = (448 - ((L + 1) % 512) + 512) % 512;
-
-        let padded = [...messageBits, one(templateVar)];
-
-        for (let i = 0; i < k; i++) padded.push(zero(templateVar));
-
-        padded = appendArrays(padded, numberToArray(L, 64, templateVar));
-
-        // ---------- Initial H ----------
-
-        let H = H_HEX.map((n) => numberToArray(n, 32, templateVar));
-
-        const K = K_HEX.map((n) => numberToArray(parseInt(n, 16), 32, templateVar))
-
-
-        // ---------- Process each 512-bit chunk ----------
-
-        const numChunks = padded.length / 512;
-
-        for (let c = 0; c < numChunks; c++) {
-
-            const chunk = padded.slice(c * 512, (c + 1) * 512);
-
-            // W[0..15]
-
-            const W = [];
-
-            for (let t = 0; t < 16; t++) W.push(chunk.slice(t * 32, t * 32 + 32));
-
-            // W[16..63]
-
-            for (let t = 16; t < 64; t++) {
-
-                W.push(addManyArrays(sigma1(W[t - 2], templateVar), W[t - 7], sigma0(W[t - 15], templateVar), W[t - 16]));
+                H[0] = addArrays(H[0], a, tv);
+                H[1] = addArrays(H[1], b, tv);
+                H[2] = addArrays(H[2], c2, tv);
+                H[3] = addArrays(H[3], d, tv);
+                H[4] = addArrays(H[4], e, tv);
+                H[5] = addArrays(H[5], f, tv);
+                H[6] = addArrays(H[6], g, tv);
+                H[7] = addArrays(H[7], h, tv);
 
             }
 
+            return appendArrays(appendArrays(appendArrays(appendArrays(H[0], H[1]), appendArrays(H[2], H[3])),  appendArrays(appendArrays(H[4], H[5]), appendArrays(H[6], H[7]))), []).slice(0, 256);
+
+        };
+
+        const sha256DSL = (L, ctx, templateVar = 1, rounds = 64) => {
+            const messageVars = allocateArray(L, ctx);
+            const hash = sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
+            return { messageVars, hash };
+        };
 
 
-            // Working vars
+        //--------------------8-bit version of SHA-256 AST------------------------------
 
-            let a = H[0], b = H[1], c2 = H[2], d = H[3];
+        const rotrArrays8 = (arr, k) => [...arr.slice(8 - k), ...arr.slice(0, 8 - k)]
 
-            let e = H[4], f = H[5], g = H[6], h = H[7];
+        const shrArrays8 = (arr, k, templateVar = 1) => {
+            const z = zero(templateVar)
+            return [...Array(k).fill(z), ...arr.slice(0, 8 - k)]
+        }
 
+        const notArrays8 = (arr) => arr.map((x) => not(x))
 
+        const addArrays8 = (arr1, arr2, templateVar = 1) => {
+            const n = arr1.length
+            const out = new Array(n)
+            let carry = zero(templateVar)
 
-            // 64 rounds
+            for (let i = n - 1; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
+                out[i] = sum
+                carry = carry_out
+            }
+            return out
+        }
+
+        const addManyArrays8 = (...arrs) => {
+            let acc = arrs[0]
+            for (let k = 1; k < arrs.length; k++) acc = addArrays8(acc, arrs[k])
+            return acc
+        }
+
+        const Ch8 = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays8(x), z))
+        const Maj8 = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
+        const Sigma0_8 = (x) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 3)), rotrArrays8(x, 5))
+        const Sigma1_8 = (x) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 4)), rotrArrays8(x, 6))
+        const sigma0_8 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays8(x, 1), rotrArrays8(x, 3)), shrArrays8(x, 2, templateVar))
+        const sigma1_8 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 4)), shrArrays8(x, 3, templateVar))
+
+        const K8_HEX = [0x42, 0x71, 0xb5, 0xe9, 0x39, 0x59, 0x92, 0xab]
+        const H8 = 0x6a
+
+        const sha256DSL8FromBits = (messageBits, ctx, templateVar = 1, rounds = 8) => {
+
+            const L = messageBits.length
+            const k = (24 - ((L + 1) % 32) + 32) % 32
+            let padded = [...messageBits, one(templateVar)]
+            for (let i = 0; i < k; i++) padded.push(zero(templateVar))
+            padded = appendArrays(padded, numberToArray(L, 8, templateVar))
+            let H = numberToArray(H8, 8, templateVar)
+            const K = K8_HEX.map((n) => numberToArray(n, 8, templateVar))
+
+            const W = []
+
+            for (let t = 0; t < 4; t++) W.push(padded.slice(t * 8, t * 8 + 8))
+
+            for (let t = 4; t < rounds; t++) W.push(addManyArrays8(sigma1_8(W[t - 2], templateVar), W[t - 3], sigma0_8(W[t - 4], templateVar), W[0]))
+
+            let a = H
+            let b = rotrArrays8(H, 1)
+            let c2 = rotrArrays8(H, 2)
+            let d = rotrArrays8(H, 3)
+            let e = rotrArrays8(H, 4)
+            let f = rotrArrays8(H, 5)
+            let g = rotrArrays8(H, 6)
+            let h = rotrArrays8(H, 7)
 
             for (let t = 0; t < rounds; t++) {
+                const T1 = addManyArrays8(h, Sigma1_8(e), Ch8(e, f, g), K[t % K.length], W[t % W.length])
+                const T2 = addManyArrays8(Sigma0_8(a), Maj8(a, b, c2))
 
-                const T1 = addManyArrays(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
-                const T2 = addManyArrays(Sigma0(a), Maj(a, b, c2));
-
-                h = g;
-                g = f;
-                f = e;
-                e = addArrays(d, T1, templateVar);
-                d = c2;
-                c2 = b;
-                b = a;
-                a = addArrays(T1, T2, templateVar);
-
+                h = g; g = f; f = e; e = addArrays8(d, T1, templateVar); d = c2; c2 = b; b = a; a = addArrays8(T1, T2, templateVar)
             }
 
+            return addArrays8(H, a, templateVar)
+        }
 
+        const sha256DSL8 = (L, ctx, templateVar = 1, rounds = 8) => {
 
-            // H = H + working vars
-
-            H[0] = addArrays(H[0], a, templateVar);
-            H[1] = addArrays(H[1], b, templateVar);
-            H[2] = addArrays(H[2], c2, templateVar);
-            H[3] = addArrays(H[3], d, templateVar);
-            H[4] = addArrays(H[4], e, templateVar);
-            H[5] = addArrays(H[5], f, templateVar);
-            H[6] = addArrays(H[6], g, templateVar);
-            H[7] = addArrays(H[7], h, templateVar);
+            const messageVars = allocateArray(L, ctx)
+            const hash = sha256DSL8FromBits(messageVars, ctx, templateVar, rounds)
+            return { messageVars, hash }
 
         }
 
+        //------------------------------------------------------
 
+        console.log(":::: REGRESSION TESTS ::::")
+        { 
+            const bugname = "BUG::::"; const ctx = await acquireCtx(); globalCtx.bug = false;  globalCtx.memo = {}; 
+            
+            const a = v(ctx), b = v(ctx), c = v(ctx); const A = or(and( or(b, not(a)), or(c, not(a)) ), and(a, b)); const B = and( not(b), not(c) ); const top = and(A, B);
 
-        // ---------- Output: concat H ----------
+            console.log(bugname + " should be true: ", evaluate(top, [false, false, false]));
+            const res = await solve(denot(top));
+            console.log(`${bugname} ${(res ? "SAT" : "UNSAT")} should be SAT`);
+            await releaseCtx(ctx)
 
-        return appendArrays(appendArrays(appendArrays(appendArrays(H[0], H[1]), appendArrays(H[2], H[3])),  appendArrays(appendArrays(H[4], H[5]), appendArrays(H[6], H[7]))), []).slice(0, 256);
-
-    };
-
-
-
-    // Takes only length, allocates unknown vars inside
-
-    // Returns { messageVars, hash }
-
-    const sha256DSL = (L, ctx, templateVar = 1, rounds = 64) => {
-
-        const messageVars = allocateArray(L, ctx);
-
-        const hash = sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
-        return { messageVars, hash };
-    };
-
-
-    //8-bit version
-
-    const rotrArrays8 = (arr, k) => {
-        return [...arr.slice(8 - k), ...arr.slice(0, 8 - k)]
-    }
-
-
-
-    const shrArrays8 = (arr, k, templateVar = 1) => {
-        const z = zero(templateVar)
-        return [...Array(k).fill(z), ...arr.slice(0, 8 - k)]
-    }
-
-
-
-    const notArrays8 = (arr) => arr.map((x) => not(x))
-
-
-
-    // addArrays generalized: works for any length, here 8
-
-    const addArrays8 = (arr1, arr2, templateVar = 1) => {
-
-        const n = arr1.length
-
-        const out = new Array(n)
-
-        let carry = zero(templateVar)
-
-        for (let i = n - 1; i >= 0; i--) {
-            const [carry_out, sum] = addBit(arr1[i], arr2[i], carry)
-            out[i] = sum
-            carry = carry_out
         }
 
-        return out
+        {
+            const bugname = "BUG2::::"
+            const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
+            const m = v(ctx); const O = one(m), Z = zero(m); const F = and(O, Z); const expr = xor(xor(m, Z), F);
+            console.log(bugname + " should be false: ", evaluate(expr, [false])); // false
+            console.log(`${bugname} ${(await solve(denot(not(expr)))) ? 'SAT' : 'UNSAT'} should be SAT`)
+            await releaseCtx(ctx);
 
-    }
+        }
 
+        {
+            const bugname = "BUG3::::"
+            const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; globalCtx.leafs = new Set();
+            const h  = [one()]; const e0 = [one()]; const W0 = [one()]; const W1 = [one()]; const T0 = xorMany(h, e0, W0); const e1 = T0; const T1 = xorMany(h, e1, W1); const target = T1[0];
+            
+            globalCtx.disabelGenVal = false
+            globalCtx.nomemo = false
+            const sol = await solve(denot(target));
 
+            console.log(bugname + " " + (sol ? "SAT" : "UNSAT") + " should be SAT"); // expected: SAT
 
-    const addManyArrays8 = (...arrs) => {
+            await releaseCtx(ctx);
 
-        let acc = arrs[0]
-        for (let k = 1; k < arrs.length; k++) acc = addArrays8(acc, arrs[k])
-        return acc
+        }
 
-    }
+        {
+            const bugname = "BUG4::::"
+            const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; 
+            const a = v(ctx), b = v(ctx), c = v(ctx); const g = or(a, b); const left = and(not(g), c); const f= and(left, g)
+            const exp = denot(f)
+            globalCtx.disabelGenVal = true
+            globalCtx.nomemo = true
 
+            const r = await solve(exp)
 
+            for (const av of [false, true])
+                for (const bv of [false, true])
+                    for (const cv of [false, true])
+                        if (evaluate (exp, [av, bv, cv])) console.log(bugname + " It actually SAT")
 
-    // ---------- 8-bit logical functions ----------
+            if (!r) {console.log(bugname + " SUCCESS")} else console.log(bugname + " FAILURE: false SAT: " + show(r) + "  " + evaluate(exp, numberToInput(solutionToNum(r))))
+            
+            await releaseCtx(ctx);
+        }
 
-    // Same shapes as SHA-256, rotations scaled to 8 bits
+        //------------------------ UI loop--------------------------------
 
-    const Ch8 = (x, y, z) => {
-        return xorArrays(andArrays(x, y), andArrays(notArrays8(x), z))
-    }
+        const cfgStart = {
+            rounds: 2,
+            bits: 2,
+            toy: true,
+            output: 'xxx0xxxx',
+            stepOver: false,
+            reportRate: 10000,
+            memolimit: -1,
+            extraContext: {}
+        }
 
+        const inputLoop = (await input(cfgStart, async () => {progress("interrupting...", "red"); globalCtx.interrupt = true}))
 
-
-    const Maj8 = (x, y, z) => {   
-        return xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z))
-    }
-
-
-
-    const Sigma0_8 = (x) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 3)), rotrArrays8(x, 5))
-
-    const Sigma1_8 = (x) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 4)), rotrArrays8(x, 6))
-
-    const sigma0_8 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays8(x, 1), rotrArrays8(x, 3)), shrArrays8(x, 2, templateVar))
-
-    const sigma1_8 = (x, templateVar = 1) => xorArrays(xorArrays(rotrArrays8(x, 2), rotrArrays8(x, 4)), shrArrays8(x, 3, templateVar))
-
-
-
-    // ---------- 8-bit constants ----------
-
-    // First 8-bit chunks of your real K / H, truncated for the test
-
-    const K8_HEX = [0x42, 0x71, 0xb5, 0xe9, 0x39, 0x59, 0x92, 0xab]
-
-    const H8 = 0x6a
-
-
-
-    // Message: L bits, padded to one 32-bit block (4 x 8-bit words)
-
-    // Padding: 1, then zeros, then L as 8-bit length
-
-    // Keeps your sha256DSLFromBits shape, just smaller
-
-    const sha256DSL8FromBits = (messageBits, ctx, templateVar = 1, rounds = 8) => {
-
-        const L = messageBits.length
-
-        const k = (24 - ((L + 1) % 32) + 32) % 32
-
-        let padded = [...messageBits, one(templateVar)]
-
-        for (let i = 0; i < k; i++) padded.push(zero(templateVar))
-
-        padded = appendArrays(padded, numberToArray(L, 8, templateVar))
-
-
-        let H = numberToArray(H8, 8, templateVar)
-
-        const K = K8_HEX.map((n) => numberToArray(n, 8, templateVar))
-
-
-
-        // W[0..3] from chunk
-
-        const W = []
-
-        for (let t = 0; t < 4; t++) W.push(padded.slice(t * 8, t * 8 + 8))
-
-        // W[4..rounds-1] message schedule, same formula as SHA
-
-        for (let t = 4; t < rounds; t++) {
-
-                W.push(addManyArrays8(
-
-                sigma1_8(W[t - 2], templateVar),
-
-                W[t - 3],
-
-                sigma0_8(W[t - 4], templateVar),
-
-                // W[t-4] wraps for small t: use W[0] when t-4 < 0, handled by modulo below
-
-                W[0]
-
-            ))
+        const progress = await p();
         
+        inputLoop(async (cfg) => {
+            const ctx3 = await acquireCtx()
 
-        }
+            ctx3.progress = progress
 
-        // Working vars: a..h collapsed to a..h in 8-bit
+            const shaout = await p()
 
-        // To keep it 8-bit and simple: a = H, b..h = rotated copies
-
-        // This keeps Ch/Maj/Sigma structure without 8 full 32-bit words
-
-        let a = H
-
-        let b = rotrArrays8(H, 1)
-
-        let c2 = rotrArrays8(H, 2)
-
-        let d = rotrArrays8(H, 3)
-
-        let e = rotrArrays8(H, 4)
-
-        let f = rotrArrays8(H, 5)
-
-        let g = rotrArrays8(H, 6)
-
-        let h = rotrArrays8(H, 7)
-
-
-
-        for (let t = 0; t < rounds; t++) {
-
-            const T1 = addManyArrays8(h, Sigma1_8(e), Ch8(e, f, g), K[t % K.length], W[t % W.length])
-
-            const T2 = addManyArrays8(Sigma0_8(a), Maj8(a, b, c2))
-
-            h = g
-            g = f
-            f = e
-            e = addArrays8(d, T1, templateVar)
-            d = c2
-            c2 = b
-            b = a
-            a = addArrays8(T1, T2, templateVar)
-
-        }
-
-        // H = H + a, 8-bit output
-
-        return addArrays8(H, a, templateVar)
-    }
-
-    const sha256DSL8 = (L, ctx, templateVar = 1, rounds = 8) => {
-
-        const messageVars = allocateArray(L, ctx)
-
-        const hash = sha256DSL8FromBits(messageVars, ctx, templateVar, rounds)
-
-        return { messageVars, hash }
-
-    }
-
-
-
-        //THE BUG REPRODUCTION (fixed):
-    {
-        //throw " wait"
-
-        console.log("BUG::::")
-        const ctx = await acquireCtx()
-        globalCtx.bug = false
-        const a = v(ctx), b = v(ctx), c = v(ctx)   // $1, $2, $3 — create leaves first
-
-        const A = or(
-            and( or(b, not(a)), or(c, not(a)) ),  // C: both ors can be satisfied via -$1 alone
-            and(a, b)                              // D: needs $2
-        )
-        const B = and( not(b), not(c) )           // needs -$2 AND -$3
-
-        const top = and(A, B)
-
-        console.log("brute 1=F,2=F,3=F:", evaluate(top, [false, false, false])) // true
-        globalCtx.memo = {}
-        console.log(globalCtx.memo)
-        console.log("solve:", show(await solve(denot(top)))) // expect SAT, gets UNSAT
-        console.log("::::BUG")
-
-        await releaseCtx(ctx)
-
-    }
-
-    {
-        console.log("::::BUG2")
-        const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
-        const m = v(ctx);
-        const O = one(m), Z = zero(m);
-        const F = and(O, Z);
-        const expr = xor(xor(m, Z), F);
-        console.log("brute m=F:", evaluate(expr, [false])); // false
-        console.log("brute m=T:", evaluate(expr, [true]));  // true
-        console.log("solve(not(expr)):", show(await solve(denot(not(expr))))); // should be SAT, is UNSAT
-        console.log("solve(expr):",show((await solve(denot(expr))))); // SAT
-        await releaseCtx(ctx);
-        console.log("::::BUG2")
-    }
-
-    {
-        // all-ones, 2-round SHA8-style xor chain, should be SAT (True)
-        // Bug: UNSAT / Guard OR-genvar id=2
-
-        console.log("::::BUG3")
-        const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; globalCtx.leafs = new Set();
-
-        const h  = [one()];
-        const e0 = [one()];
-        const W0 = [one()];
-        const W1 = [one()];
-
-        const T0 = xorMany(h, e0, W0); // T0 = h ^ e0 ^ W0
-        const e1 = T0;
-        const T1 = xorMany(h, e1, W1); // T1 = h ^ e1 ^ W1
-
-        const target = T1[0];
-
-        //console.log(show(target))
-        globalCtx.disabelGenVal = false
-        globalCtx.nomemo = false
-        const sol = await solve(denot(target));
-
-        console.log(show(sol))
-
-        console.log((sol ? "SAT" : "UNSAT") + " should be SAT"); // expected: SAT
-        // Bug trace: OR-genvar wrapped id=2 getid=2 NOT in leafs
-        // pos=[28,23,18,6] neg=[8,2,13,10,12] k=1
-        // 2 added to neg by AND 22 (tick 6), OR later called for same 2
-
-        await releaseCtx(ctx);
-
-        console.log("::::BUG3")
-    }
-
-    {
-        console.log("::::BUG4-mini-false-SAT")
-
-        const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; 
-
-        const a = v(ctx), b = v(ctx), c = v(ctx);
-        const g = or(a, b)
-        const left = and(not(g), c)
-
-
-        const f= and(left, g)
-
-        console.log(showall(f))
-        const exp = denot(f)
-
-        console.log(showall(exp))
-
-        globalCtx.disabelGenVal = true
-        globalCtx.nomemo = true
-
-        const r = await solve(exp)
-
-        for (const av of [false, true])
-            for (const bv of [false, true])
-                for (const cv of [false, true])
-                    if (evaluate (exp, [av, bv, cv])) console.log("It actually SAT")
-
-        if (!r) {
-            console.log("SUCCESS")
-        } else {
-            console.log("FAILURE: false SAT: " + show(r) + "  " + evaluate(exp, numberToInput(solutionToNum(r))))
-        }
-
-
-        await releaseCtx(ctx);
-        console.log("::::BUG4-mini-false-SAT")
-    }
-
-    const cfgStart = {
-        rounds: 2,
-        bits: 2,
-        toy: true,
-        output: 'xxx0xxxx',
-        stepOver: false,
-        reportRate: 10000,
-        memolimit: -1,
-        extraContext: {}
-    }
-
-
-    input(cfgStart, () => {globalCtx.interrupt = true})(async (cfg) => {
-        const ctx3 = await acquireCtx()
-
-        const shaout = p()
-
-        const stats = () => `    \t\t\t\t\t ${globalCtx.ticks ?? 0} ticks; \t\t\t memo = ${Object.keys(globalCtx.memo ?? {}).length}`
-            
-        try {
-
-            //await quickSolverTest(2, ctx3)
-
-            console.log("Solving sha...") //solving
-
-            
-
-            const rounds = cfg.rounds // 5 rounds and 4 bits works well, bug 4 is likely triggered by padding
-
-            const bits = cfg.bits
-
-            const hash = cfg.toy ? sha256DSL8(bits, ctx3, 1, rounds) : sha256DSL(bits, ctx3, 1, rounds)
-
-            const allquery = []
-
-            const output = Array(8).fill(undefined)
-
-            for (i = 0; i < cfg.output.length; i++){
-                if (cfg.output[i] === '0') {
-                    output[i] = false 
-                }
-                if (cfg.output[i] === '1') {
-                    output[i] = true 
-                }
-            }
-
-            output.forEach((x, i) => {
-                if (i >= (cfg.toy ? 8:256)) return;
-                if (x === true) {
-                    allquery.push(hash.hash[i])
-                } else if (x === false) {
-                    allquery.push(not(hash.hash[i]))
-                }
-            })
-
-
-            const query = and(...allquery)
-
-            const exp = denot(query)
-            
-            globalCtx.disabelGenVal = cfg.disabelGenVal ?? false
-
-            globalCtx.disableConstants = true
-
-            globalCtx.reportRate = cfg.reportRate
-
-            globalCtx.memolimit = cfg.memolimit === -1 ? undefined : cfg.memolimit
-
-            globalCtx.enableGenvalRecovery = cfg.enableGenvalRecovery
-
-            for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
-
-            if (cfg.stepOver) globalCtx.stepOver = true
-
-            if (cfg.stepOver2) globalCtx.stepOver2 = true
-
-            const greet = `sha${cfg.toy ? '8' : '256'} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
-
-            shaout(greet, "pink")
-
-            await new Promise(r => setTimeout(r, 0))
-
-            
-            
+            const stats = () => `    \t\t\t\t\t ${globalCtx.ticks ?? 0} ticks; \t\t\t memo = ${Object.keys(globalCtx.memo ?? {}).length}`
+                
             try {
-                const res = await solve(exp)
-                console.log(res)
 
-                //todo minor bug with result of solve being an object sometimes
-                console.log(ctx3.memo)
+                console.log("Preparing AST...") 
 
-        
+
+
+                const output = Array(8).fill(undefined)
                 
 
-                if (res === undefined) {
-                    console.log("UNSAT!")
-                    let found = false
-                    await new Promise(r => setTimeout(r, 10))
-                    shaout(`${greet} verifying UNSAT... `, "pink")
-                    await new Promise(r => setTimeout(r, 10))
-
-                    const limit = 2^bits - 1
-                    for (let num = 0; num<=limit; num++) {
-                        await new Promise(r => setTimeout(r, 10))
-                        shaout(`${greet} verifying UNSAT...${num}/${limit} `, "pink")
-                        if (globalCtx.interrupt) throw "interrupted!"
-                        if(evaluate(exp, numberToInput(num))) {
-                            shaout(`${greet} solver UNSAT, but SAT input found: ${num}; ${stats()}`, "red")
-                            found = true
-                            break
-                        }
+                for (i = 0; i < cfg.output.length; i++){
+                    if (cfg.output[i] === '0') {
+                        output[i] = false 
                     }
-
-                    if (!found) shaout(`${greet} UNSAT!                             ${stats()}`, "yellow")
-
-                } else {
-                    
-                    const ev = evaluate(exp, numberToInput(solutionToNum(res)));
-                    shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev};  ${stats()}`, ev ? "yellow" : "red")
-
+                    if (cfg.output[i] === '1') {
+                        output[i] = true 
+                    }
                 }
 
+                
+                const rounds = cfg.rounds // 5 rounds and 4 bits works well
+                const bits = cfg.bits
+
+                const greet = `sha${cfg.toy ? '8' : '256'} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+                shaout(greet, "pink")
+
+                progress("starting...", "cyan")
+                shaout(`${greet} preparing query for the solver...`, "pink")
+
+                const hash = cfg.toy ? sha256DSL8(bits, ctx3, 1, rounds) : sha256DSL(bits, ctx3, 1, rounds)
+                
+                const allquery = []
+
+                output.forEach((x, i) => {
+                    if (i >= (cfg.toy ? 8:256)) return;
+                    if (x === true) {
+                        allquery.push(hash.hash[i])
+                    } else if (x === false) {
+                        allquery.push(not(hash.hash[i]))
+                    }
+                })
+                const query = and(...allquery)
+                const exp = denot(query)
+                
+                globalCtx.disabelGenVal = cfg.disabelGenVal ?? false
+                globalCtx.disableConstants = true
+                globalCtx.reportRate = cfg.reportRate
+                globalCtx.memolimit = cfg.memolimit === -1 ? undefined : cfg.memolimit
+                globalCtx.enableGenvalRecovery = cfg.enableGenvalRecovery
+                if (cfg.stepOver) globalCtx.stepOver = true
+                if (cfg.stepOver2) globalCtx.stepOver2 = true
+
+                for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
+                
+                
+                await new Promise(r => setTimeout(r, 0))
+
+                try {
+                    console.log("Solving sha...") 
+                    shaout(`${greet} running solver...`, "pink")
+                    const res = await solve(exp)
+                    if (cfg.logRes) console.log(res)
+                    if (cfg.logMemo) console.log(ctx3.memo)
+
+                    if (res === undefined) {
+                        console.log("UNSAT!")
+                        let found = false
+                        await new Promise(r => setTimeout(r, 10))
+                        shaout(`${greet} verifying UNSAT... `, "pink")
+                        await new Promise(r => setTimeout(r, 10))
+
+                        const limit = 2^bits - 1
+                        for (let num = 0; num<=limit; num++) {
+                            await new Promise(r => setTimeout(r, 10))
+                            shaout(`${greet} verifying UNSAT...${num}/${limit} `, "pink")
+                            if (globalCtx.interrupt) throw "interrupted!"
+                            if(evaluate(exp, numberToInput(num))) {
+                                shaout(`${greet} solver UNSAT, but SAT input found: ${num}; ${stats()}`, "red")
+                                found = true
+                                break
+                            }
+                        }
+
+                        if (!found) shaout(`${greet} UNSAT!                             ${stats()}`, "yellow")
+
+                    } else {  
+                        const ev = evaluate(exp, numberToInput(solutionToNum(res)));
+                        shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev};  ${stats()}`, ev ? "yellow" : "red")
+                    }
+
+                } catch (e) {
+                    console.error(e)
+                    shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
+                    console.log(globalCtx.memo)
+                }
             } catch (e) {
                 console.error(e)
-                shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
+                shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
                 console.log(globalCtx.memo)
+            } finally {
+                await releaseCtx(ctx3)
             }
-            
-            
 
-        } catch (e) {
-            console.error(e)
-            shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
-            console.log(globalCtx.memo)
+        })
 
-            //throw e
-        } finally {
-            await releaseCtx(ctx3)
-        }
+    }
 
-    })
-    
-
-}
-
-testSha()
+    testSha()
        
     </script>
 
+    <script id="blockCreation">
+    // BLOCK CREATION
 
+    function sha256d(buf) {
+        const crypto = require('crypto');
+        const h1 = crypto.createHash('sha256').update(buf).digest();
+        return crypto.createHash('sha256').update(h1).digest();
+    }
 
+    function reverseBuf(b) { return Buffer.from(b).reverse(); }
+    function uint32LE(n) { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; }
+    function uint64LE(n) { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; }
+    function varInt(n) {
+        if (n < 253) return Buffer.from([n]);
+        if (n <= 0xffff) { const b = Buffer.alloc(3); b[0] = 0xfd; b.writeUInt16LE(n, 1); return b; }
+        const b = Buffer.alloc(5); b[0] = 0xfe; b.writeUInt32LE(n, 1); return b;
+    }
 
+    function bech32Decode(addr) {
+        const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+        const lower = addr.toLowerCase();
+        const sep = lower.lastIndexOf('1');
+        const hrp = lower.slice(0, sep);
+        const dataPart = lower.slice(sep + 1);
+        const data = [];
 
+        for (const c of dataPart) {
+            const v = CHARSET.indexOf(c);
+            if (v === -1) throw new Error('bad bech32 char');
+            data.push(v);
+        }
+        const payload = data.slice(0, -6);
+        const version = payload[0];
+        const prog5 = payload.slice(1);
+        const prog = [];
+        let acc = 0, bits = 0;
+        for (const v of prog5) {
+            acc = (acc << 5) | v;
+            bits += 5;
+            while (bits >= 8) { bits -= 8; prog.push((acc >> bits) & 0xff);}
+        }
+        return { hrp, version, program: Buffer.from(prog) };
+    }
 
+    function addressToScriptPubKey(addr) {
+        const { version, program } = bech32Decode(addr);
+        if (version === 0 && program.length === 20) return Buffer.concat([Buffer.from('0014', 'hex'), program]); // P2WPKH: 0014 + 20 bytes
+        if (version === 0 && program.length === 32) return Buffer.concat([Buffer.from('0020', 'hex'), program]); // P2WSH: 0020 + 32 bytes
+        if (version === 1 && program.length === 32) return Buffer.concat([Buffer.from('5120', 'hex'), program]); // P2TR: 5120 + 32 bytes
+        
+        throw new Error('unsupported witness version/len: ' + version + ' ' + program.length);
+    }
 
+    function heightToScriptNum(height) {
+        if (height === 0) return Buffer.from([0x00]);
+        if (height < 253) return Buffer.from([0x01, height]);
+        if (height <= 0xffff) return Buffer.concat([Buffer.from([0x02]), uint32LE(height).slice(0, 2)]);
+        if (height <= 0xffffff) return Buffer.concat([Buffer.from([0x03]), uint32LE(height).slice(0, 3)]);
+        return Buffer.concat([Buffer.from([0x04]), uint32LE(height)]);
+    }
 
+    function buildCoinbaseTx({ height, valueSats, payoutScript }) {
+        const coinbaseScript = heightToScriptNum(height);
+        // add a tiny extra nonce / tag so coinbase is unique, optional
+        // const coinbaseScript = Buffer.concat([heightToScriptNum(height), Buffer.from('garage', 'ascii')]);
 
+        const tx = Buffer.concat([
+            uint32LE(1), // version
+            varInt(1), // 1 input
+            Buffer.alloc(32, 0), // prev txid = 0
+            uint32LE(0xffffffff), // prev index
+            varInt(coinbaseScript.length),
+            coinbaseScript,
+            uint32LE(0xffffffff), // sequence
+            varInt(1), // 1 output
+            uint64LE(valueSats),
+            varInt(payoutScript.length),
+            payoutScript,
+            uint32LE(0), // locktime
+        ]);
+        return tx;
+    }
 
+    function buildEmptyBlock(prevBlockHashHex, opts = {}) {
+        const {
+            address = 'bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg',
+            height = 0, // set real height if you test against real chain, BIP34
+            valueSats = 312500000, // 3.125 BTC, current subsidy. Change for other eras.
+            version = 0x20000000,
+            timestamp = Math.floor(Date.now() / 1000),
+            bits = 0x1d00ffff, // genesis difficulty, easiest. Valid structure, PoW will fail on purpose.
+            nonce = 0,
+        } = opts;
 
+        if (!/^[0-9a-fA-F]{64}$/.test(prevBlockHashHex)) throw new Error('prevBlockHashHex must be 64 hex chars, big-endian display order');
 
+        const payoutScript = addressToScriptPubKey(address);
+        const coinbase = buildCoinbaseTx({ height, valueSats, payoutScript });
+        const coinbaseTxidLE = sha256d(coinbase); // internal LE
+        const coinbaseTxid = reverseBuf(coinbaseTxidLE).toString('hex'); // display
+        const merkleRoot = coinbaseTxid; // only 1 tx, merkle = coinbase txid
 
+        const header = Buffer.concat([uint32LE(version), reverseBuf(Buffer.from(prevBlockHashHex, 'hex')), reverseBuf(Buffer.from(merkleRoot, 'hex')), uint32LE(timestamp), uint32LE(bits), uint32LE(nonce),]);
 
+        const block = Buffer.concat([ header, varInt(1), coinbase]); //txcount 1
 
-    <script>
-       // BLOCK CREATION
+        return { blockHex: block.toString('hex'), headerHex: header.toString('hex'), coinbaseHex: coinbase.toString('hex'), coinbaseTxid, merkleRoot, txCount: 1, header: { version, prevBlockHash: prevBlockHashHex, merkleRoot, timestamp, bits, nonce }};
+    }
 
-// ---------- helpers ----------
-function sha256d(buf) {
- // minimal pure-JS placeholder, replace with your bit version if you want
- // In Node: use crypto. In browser: use your sha256Bits.
- // This function is only needed for txid / merkle root, which are public.
- const crypto = require('crypto');
- const h1 = crypto.createHash('sha256').update(buf).digest();
- return crypto.createHash('sha256').update(h1).digest();
-}
-function reverseBuf(b) { return Buffer.from(b).reverse(); }
-function uint32LE(n) { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; }
-function uint64LE(n) { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; }
-function varInt(n) {
- if (n < 253) return Buffer.from([n]);
- if (n <= 0xffff) { const b = Buffer.alloc(3); b[0] = 0xfd; b.writeUInt16LE(n, 1); return b; }
- const b = Buffer.alloc(5); b[0] = 0xfe; b.writeUInt32LE(n, 1); return b;
-}
+    function hexToBitArray(hex) {
+        const bits = [];
+        for (let i = 0; i < hex.length; i++) {
+            const n = parseInt(hex[i], 16);
+            for (let j = 3; j >= 0; j--) bits.push(((n >> j) & 1) === 1);
+        }
+        return bits;
+    }
 
-// ---------- bech32 decode, for bc1q... ----------
-// returns { version, program: Buffer }
-function bech32Decode(addr) {
- const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
- const lower = addr.toLowerCase();
- const sep = lower.lastIndexOf('1');
- const hrp = lower.slice(0, sep);
- const dataPart = lower.slice(sep + 1);
- const data = [];
- for (const c of dataPart) {
-  const v = CHARSET.indexOf(c);
-  if (v === -1) throw new Error('bad bech32 char');
-  data.push(v);
- }
- // strip 6-char checksum
- const payload = data.slice(0, -6);
- const version = payload[0];
- // convert 5-bit to 8-bit
- const prog5 = payload.slice(1);
- const prog = [];
- let acc = 0, bits = 0;
- for (const v of prog5) {
-  acc = (acc << 5) | v;
-  bits += 5;
-  while (bits >= 8) {
-   bits -= 8;
-   prog.push((acc >> bits) & 0xff);
-  }
- }
- return { hrp, version, program: Buffer.from(prog) };
-}
+    function bitArrayToHex(bits) {
+        let hex = '';
+        for (let i = 0; i < bits.length; i += 4) {
+            let n = 0;
+            for (let j = 0; j < 4; j++) n = (n << 1) | (bits[i + j] ? 1 : 0);
+            hex += n.toString(16);
+        }
+        return hex;
+    }
 
-function addressToScriptPubKey(addr) {
- // Only P2WPKH / P2WSH / P2TR for now, bc1q / bc1p
- const { version, program } = bech32Decode(addr);
- if (version === 0 && program.length === 20) {
-  // P2WPKH: 0014 + 20 bytes
-  return Buffer.concat([Buffer.from('0014', 'hex'), program]);
- }
- if (version === 0 && program.length === 32) {
-  // P2WSH: 0020 + 32 bytes
-  return Buffer.concat([Buffer.from('0020', 'hex'), program]);
- }
- if (version === 1 && program.length === 32) {
-  // P2TR: 5120 + 32 bytes
-  return Buffer.concat([Buffer.from('5120', 'hex'), program]);
- }
- throw new Error('unsupported witness version/len: ' + version + ' ' + program.length);
-}
+    function blockHexToBitArray(blockHex) {return hexToBitArray(blockHex);}
+    function blockBitArrayToHex(bits) {return bitArrayToHex(bits);}
 
-// ---------- coinbase ----------
-function heightToScriptNum(height) {
- // BIP34: minimal CScriptNum push
- if (height === 0) return Buffer.from([0x00]); // OP_0, empty is also valid but 0x00 is clearer for test
- if (height < 253) return Buffer.from([0x01, height]);
- if (height <= 0xffff) return Buffer.concat([Buffer.from([0x02]), uint32LE(height).slice(0, 2)]);
- if (height <= 0xffffff) return Buffer.concat([Buffer.from([0x03]), uint32LE(height).slice(0, 3)]);
- return Buffer.concat([Buffer.from([0x04]), uint32LE(height)]);
-}
+    //todo: put special constants into variable parts, create partially-variable input for solver
 
-function buildCoinbaseTx({ height, valueSats, payoutScript }) {
- const coinbaseScript = heightToScriptNum(height);
- // add a tiny extra nonce / tag so coinbase is unique, optional
- // const coinbaseScript = Buffer.concat([heightToScriptNum(height), Buffer.from('garage', 'ascii')]);
-
- const tx = Buffer.concat([
-  uint32LE(1), // version
-  varInt(1), // 1 input
-  Buffer.alloc(32, 0), // prev txid = 0
-  uint32LE(0xffffffff), // prev index
-  varInt(coinbaseScript.length),
-  coinbaseScript,
-  uint32LE(0xffffffff), // sequence
-  varInt(1), // 1 output
-  uint64LE(valueSats),
-  varInt(payoutScript.length),
-  payoutScript,
-  uint32LE(0), // locktime
- ]);
- return tx;
-}
-
-// ---------- empty block ----------
-function buildEmptyBlock(prevBlockHashHex, opts = {}) {
- const {
-  address = 'bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg',
-  height = 0, // set real height if you test against real chain, BIP34
-  valueSats = 312500000, // 3.125 BTC, current subsidy. Change for other eras.
-  version = 0x20000000,
-  timestamp = Math.floor(Date.now() / 1000),
-  bits = 0x1d00ffff, // genesis difficulty, easiest. Valid structure, PoW will fail on purpose.
-  nonce = 0,
- } = opts;
-
- if (!/^[0-9a-fA-F]{64}$/.test(prevBlockHashHex)) {
-  throw new Error('prevBlockHashHex must be 64 hex chars, big-endian display order');
- }
-
- const payoutScript = addressToScriptPubKey(address);
- const coinbase = buildCoinbaseTx({ height, valueSats, payoutScript });
- const coinbaseTxidLE = sha256d(coinbase); // internal LE
- const coinbaseTxid = reverseBuf(coinbaseTxidLE).toString('hex'); // display
- const merkleRoot = coinbaseTxid; // only 1 tx, merkle = coinbase txid
-
- const header = Buffer.concat([
-  uint32LE(version),
-  reverseBuf(Buffer.from(prevBlockHashHex, 'hex')), // display -> LE
-  reverseBuf(Buffer.from(merkleRoot, 'hex')), // display -> LE
-  uint32LE(timestamp),
-  uint32LE(bits),
-  uint32LE(nonce),
- ]);
-
- const block = Buffer.concat([
-  header,
-  varInt(1), // tx count = 1, only coinbase
-  coinbase,
- ]);
-
- return {
-  blockHex: block.toString('hex'),
-  headerHex: header.toString('hex'),
-  coinbaseHex: coinbase.toString('hex'),
-  coinbaseTxid,
-  merkleRoot,
-  txCount: 1,
-  header: { version, prevBlockHash: prevBlockHashHex, merkleRoot, timestamp, bits, nonce },
- };
-}
-
-// ---------- bitarray helpers for your DSL ----------
-// bit = true = 1, false = 0, MSB first, same as your sha256Bits format
-function hexToBitArray(hex) {
- const bits = [];
- for (let i = 0; i < hex.length; i++) {
-  const n = parseInt(hex[i], 16);
-  for (let j = 3; j >= 0; j--) bits.push(((n >> j) & 1) === 1);
- }
- return bits;
-}
-function bitArrayToHex(bits) {
- let hex = '';
- for (let i = 0; i < bits.length; i += 4) {
-  let n = 0;
-  for (let j = 0; j < 4; j++) n = (n << 1) | (bits[i + j] ? 1 : 0);
-  hex += n.toString(16);
- }
- return hex;
-}
-function blockHexToBitArray(blockHex) {
- return hexToBitArray(blockHex);
-}
-function blockBitArrayToHex(bits) {
- return bitArrayToHex(bits);
-}
-
-
-</script>
-<script id="ComputationExample">
+    </script>
+    <script id="ComputationExample">
 
         if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
         console.log("hello from computation!");
-
 
         if (enableWebWorker) {
             (async () => {
@@ -2451,6 +2047,8 @@ function blockBitArrayToHex(bits) {
 
     <script id="workerMainScript" type="text/javascript">
 
+        const UNDEFINED = "_____UNDEF"
+
         if (!isWorker()) throw "webworkers only";
         
         const listeners = {}
@@ -2461,15 +2059,17 @@ function blockBitArrayToHex(bits) {
 
         if (isWorker()) {
             onmessage = async function(event) {
-                const message = event.data; // Receive the message
+                const message = event.data; 
+
+                if (message === "page-ready") {self.pageReady = true; return }
 
                 if (message.result) {
-                    await callListenersWorker[message.callId](message.result)
+                    await callListenersWorker[message.callId](message.result === UNDEFINED ? undefined : message.result)
 
                 } else {
                     if (!listeners[message.target]) {
                         //postMessage({target: message.target, callId: message.callId, datum: undefined})
-                        throw `Listener ${message.target} not found`
+                        throw `Worker listener ${message.target} not found, message ${JSON.stringify(message)}`
                     }
                     await listeners[message.target](message.datum, message.callId)
                 }
@@ -2478,9 +2078,11 @@ function blockBitArrayToHex(bits) {
 
         }
 
+        
+
         self.registerWorkerFunction = (name, f) => {
             listeners[name] = async (datum, callId) => {
-                const result = await f(datum)
+                const result = (await f(datum)) ?? UNDEFINED
                 postMessage({target: name, result, callId})
             }
         }
@@ -2502,7 +2104,16 @@ function blockBitArrayToHex(bits) {
             return result 
         }
 
-        self.workerFrameworkReady = true
+         (async () => {
+
+            self.workerFrameworkReady = true
+
+            await self.awaitInitialRegistrations
+
+            postMessage("worker-ready")
+
+
+        })()
     
         
     </script>
@@ -2516,7 +2127,7 @@ function blockBitArrayToHex(bits) {
 
         let callCounter = 0
 
-        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'dsl', 'dsl-extras', 'dsl-high', 'solver-memoization', 'solver', 'solver-tests', 'SHA', 'SHA-tests']
+        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'SHA-tests']
 
         const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
 
@@ -2527,16 +2138,18 @@ function blockBitArrayToHex(bits) {
 
         window.registerPageFunction = (name, f) => {
             listenersPage[name] = async (datum, callId) => {
-                const result = await f(datum)
-                worker.postMessage({target: name, result, callId})
+                const result = (await f(datum)) ?? UNDEFINED
+                worker.postMessage({target: name, result, callId, typ: 1})
             }
         }
 
         worker.onmessage = async function (event) {
             const message = event.data;
 
+            if (message === "worker-ready") {window.workerReady = true; return }
+
             if (message.result) {
-                await callListeners[message.callId](message.result)
+                await callListeners[message.callId](message.result === UNDEFINED ? undefined : message.result)
             } else {
                 if (!listenersPage[message.target]) {
                     //postMessage({target: message.target, callId: message.callId, datum: undefined})
@@ -2552,10 +2165,11 @@ function blockBitArrayToHex(bits) {
         };
 
         window.callWorkerFunction = async (name, datum) => {
+            if (!name || !datum) throw "wrong call!"
             const callId = callCounter
             callCounter++
 
-            worker.postMessage({target: name, datum, callId})
+            worker.postMessage({target: name, datum, callId, typ: 2})
 
             const result = await new Promise(complete => {
                 callListeners[callId] = async (result) => {
@@ -2568,7 +2182,18 @@ function blockBitArrayToHex(bits) {
             return result 
         }
 
-        window.workerFrameworkReady = true
+        (async () => {
+
+            window.workerFrameworkReady = true
+
+            await window.awaitInitialRegistrations
+
+            worker.postMessage("page-ready")
+
+
+        })()
+
+        
 
         registerPageFunction('hello', async (datum) => {
             console.log("on page:" + datum)
