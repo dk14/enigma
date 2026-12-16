@@ -119,6 +119,14 @@ SAT-solver demo: https://enigma.doomsdayexplorer.online/sat
 > **Benchmark**: 2-bit input (2 vars), rounds++: 40k -> 80k -> 120k -> 160k. Increasing bits and rounds together - discovers more DAG, so it goes towards cubic curve rather than linear.
 >> While solvers on the market (eg Z3) go exponential worst-case on cryptographic algorithms (and even for business applications), as good as brute-force: fast-fail is just brute-force finding password faster than full exp-case. "Clause learning" is just bringing "EXP EXP" of DDLP to EXP of naive brute-force.
 
+-----
+Benchmark:
+
+<img title="a title" alt="Alt text" src="./benchmark.png">
+
+Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
+(need to confirm cubic with better low-level performance, eg webassembly, better caching, to see more variables).
+
 ----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
 
