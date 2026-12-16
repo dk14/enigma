@@ -1869,6 +1869,7 @@
                 } catch (e) {
                     console.error(e)
                     shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
+                    progress("interrupted!", "red")
                     console.log(globalCtx.memo)
                 }
             } catch (e) {
