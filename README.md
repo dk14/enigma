@@ -127,6 +127,8 @@ Benchmark:
 Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
 (need to confirm cubic with better low-level performance, eg webassembly, better caching, to see more variables).
 
+> More benchmark tests (on 4-bit sha, for input-bits++) show "solver = optimal enumeration over canonical (aka non-redundant, natural) input cases, up to 100% branch coverage (a proof for circuit)". Sometimes solver solves faster for higher-input-bit case because of the nature of the required output.
+
 ----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
 
