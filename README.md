@@ -125,7 +125,7 @@ Benchmark:
 <img title="a title" alt="Alt text" src="./benchmark.png">
 
 Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
-(need to confirm cubic with better low-level performance, eg webassembly, better caching, to see more variables).
+(need to confirm cubic with better low-level performance, eg webassembly, better caching, to see more variables - see below for indirect confirmation for 4-bit sha).
 
 > More benchmark tests (on 4-bit sha, for input-bits++) show "solver = optimal enumeration over canonical (aka non-redundant, natural) input cases, up to 100% branch coverage (a proof for circuit)". Sometimes solver solves faster for higher-input-bit case because of the nature of the required output.
 
