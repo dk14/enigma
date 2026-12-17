@@ -328,7 +328,7 @@
         const collapse = (exp) => {
             if (globalCtx.interrupt) throw "interrupted!"
 
-            if (globalCtx.disableConstants) return exp
+            if (!globalCtx.enableConstants) return exp
             if (!exp.op) return exp
 
             if (exp.op === 'or') {
@@ -357,7 +357,7 @@
 
         const constants = (exp) => {
             if (globalCtx.interrupt) throw "interrupted!"
-            if (globalCtx.disableConstants) return exp
+            if (!globalCtx.enableConstants) return exp
             if (!exp.op || (exp.exp && !exp.exp().op)) return exp
 
             if (exp.op === 'not') {
@@ -401,6 +401,9 @@
             globalCtx.counter++
             if (globalCtx.interrupt) throw "interrupted!"
 
+            if (globalCtx.doNotAssumeZero && arr.some(x => x === undefined)) throw Error('undefined in array')
+            arr = arr.filter(x => x !== undefined)
+
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
 
@@ -429,6 +432,9 @@
 
             if (globalCtx.interrupt) throw "interrupted!"
 
+            if (globalCtx.doNotAssumeZero && arr.some(x => x === undefined)) throw Error('undefined in array')
+            arr = arr.filter(x => x !== undefined)
+
             const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
             const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
 
@@ -456,6 +462,13 @@
             globalCtx.counter++
 
             if (globalCtx.interrupt) throw "interrupted!"
+
+            if (exp === undefined) {
+                if (globalCtx.doNotAssumeZero) {
+                    throw new Error("exp is undefined")
+
+                } else return one()
+            }
 
             return collapse(constants({
                 op: 'not',
@@ -656,6 +669,7 @@
     const memoized = (exp, posPrefix, negPrefix, k) => {
         if (!globalCtx.memo) globalCtx.memo = {}
         if (!globalCtx.hits) globalCtx.hits = 0;
+        if (!globalCtx.memoStats) globalCtx.memoStats = {}
         if (globalCtx.nomemo) return { hit: false };
 
         const key = memoKey(exp, posPrefix, negPrefix, k);
@@ -665,6 +679,13 @@
             const successAvailable = globalCtx.disableAtomicity ? stored.done !== undefined : stored.done
             if (stored === UNDEF || successAvailable) {
                 globalCtx.hits += (stored === UNDEF ? 1 : Object.keys(stored.values).length)
+
+                if (!globalCtx.memoStats[key]) {
+                    globalCtx.memoStats[key] = 0
+                } else {
+                    globalCtx.memoStats[key] += (stored === UNDEF ? 1 : Object.keys(stored.values).length)
+                }
+                
 
                 // todo: dead-code in recover, genvar context is ignored
                 return { hit: true, value: globalCtx.enableGenvalRecovery ? recoverGenPrefix(exp, stored, posPrefix, negPrefix) : (stored === UNDEF ? undefined : stored) };
@@ -688,8 +709,14 @@
 
 
     const memoize = (exp, posPrefix, negPrefix, k, result) => {
-        if (globalCtx.nomemo || memolimit()) return result
+        if (globalCtx.nomemo ) return result
+        if (memolimit() && globalCtx.memoStats && Object.entries(globalCtx.memoStats) > 2) {
+            const minHitsKey = Object.entries(globalCtx.memoStats).reduce((a, b) => a[1] < b[1] ? a : b)[0]
+            delete globalCtx.memo[minHitsKey]
+        }
+        
         if (!globalCtx.memo) globalCtx.memo = {}
+        if (!globalCtx.memoStats) globalCtx.memoStats = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (result === undefined) {
             if (globalCtx.memo[key]) throw "collision!!"
@@ -749,6 +776,8 @@
     <script id="solver">
 
         const tick = () => Promise.resolve();
+
+        const tock = () => new Promise(c => setTimeout(c, 0))
 
         const flatMap = (async function*(g1, g2, handler = () => {}) {
             let count = 0
@@ -1558,20 +1587,24 @@
 
         const H_HEX = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
 
-        const sha256DSLFromBits = (messageBits, ctx, tv = 1, rounds = 64) => {
+        const sha256DSLFromBits = async (messageBits, ctx, tv = 1, rounds = 64) => {
 
             const L = messageBits.length;
             const k = (448 - ((L + 1) % 512) + 512) % 512;
             let padded = [...messageBits, one(tv)];
             for (let i = 0; i < k; i++) padded.push(zero(tv));
+            await tock()
+
             padded = appendArrays(padded, numberToArray(L, 64, tv));
 
             let H = H_HEX.map((n) => numberToArray(n, 32, tv));
+            await tock()
             const K = K_HEX.map((n) => numberToArray(parseInt(n, 16), 32, tv))
 
             const numChunks = padded.length / 512;
 
             for (let c = 0; c < numChunks; c++) {
+                await tock()
                 const chunk = padded.slice(c * 512, (c + 1) * 512);
                 const W = [];
 
@@ -1581,8 +1614,10 @@
 
                 let a = H[0], b = H[1], c2 = H[2], d = H[3];
                 let e = H[4], f = H[5], g = H[6], h = H[7];
+                await tock()
 
                 for (let t = 0; t < rounds; t++) {
+                    await tock()
                     const T1 = addManyArrays(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
                     const T2 = addManyArrays(Sigma0(a), Maj(a, b, c2));
 
@@ -1604,9 +1639,9 @@
 
         };
 
-        const sha256DSL = (L, ctx, templateVar = 1, rounds = 64) => {
+        const sha256DSL = async (L, ctx, templateVar = 1, rounds = 64) => {
             const messageVars = allocateArray(L, ctx);
-            const hash = sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
+            const hash = await sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
             return { messageVars, hash };
         };
 
@@ -1636,7 +1671,8 @@
         const K2_HEX = [0x0, 0x1] // K32[0..1] & 0x3
         const H2 = 0x3 // 0x6a09e667 & 0x3
 
-        const sha256DSL2FromBits = (messageBits, ctx, t = 1, rounds = 2) => {
+        const sha256DSL2FromBits = async (messageBits, ctx, t = 1, rounds = 2) => {
+            await tock()
             const L = messageBits.length
             const k = (6 - ((L + 1) % 8) + 8) % 8
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1644,11 +1680,13 @@
             let H = numberToArray(H2, 2, t)
             const K = K2_HEX.map((n) => numberToArray(n, 2, t))
             for (let chunk = 0; chunk < padded.length / 8; chunk++) {
+                await tock()
                 const block = padded.slice(chunk * 8, chunk * 8 + 8)
                 const W = []; for (let i = 0; i < 4; i++) W.push(block.slice(i * 2, i * 2 + 2))
                 for (let tt = 4; tt < rounds; tt++) W.push(addManyArrays2(sigma1_2(W[tt - 2], t), W[tt - 3], sigma0_2(W[tt - 4], t), W[0]))
                 let a = H, b = rotrArrays2(H, 1), c2 = rotrArrays2(H, 0), d = rotrArrays2(H, 1), e = rotrArrays2(H, 0), f = rotrArrays2(H, 1), g = rotrArrays2(H, 0), h = rotrArrays2(H, 1)
                 for (let tt = 0; tt < rounds; tt++) {
+                    await tock()
                     const T1 = addManyArrays2(h, Sigma1_2(e), Ch2(e, f, g), K[tt % K.length], W[tt % W.length])
                     const T2 = addManyArrays2(Sigma0_2(a), Maj2(a, b, c2))
                     h = g; g = f; f = e; e = addArrays2(d, T1, t); d = c2; c2 = b; b = a; a = addArrays2(T1, T2, t)
@@ -1657,7 +1695,7 @@
             }
             return H
         }
-        const sha256DSL2 = (L, ctx, t = 1, rounds = 2) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL2FromBits(m, ctx, t, rounds) } }
+        const sha256DSL2 = async (L, ctx, t = 1, rounds = 2) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL2FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA4 — block 16, length 4, rounds 4 ============
         const rotrArrays4 = (arr, k) => [...arr.slice(4 - k), ...arr.slice(0, 4 - k)]
@@ -1673,7 +1711,7 @@
         const sigma1_4 = (x, t = 1) => xorArrays(xorArrays(rotrArrays4(x, 1), rotrArrays4(x, 3)), shrArrays4(x, 2, t))
         const K4_HEX = [0x8, 0x1, 0xf, 0x5]
         const H4 = 0x6
-        const sha256DSL4FromBits = (messageBits, ctx, t = 1, rounds = 4) => {
+        const sha256DSL4FromBits = async (messageBits, ctx, t = 1, rounds = 4) => {
             const L = messageBits.length
             const k = (12 - ((L + 1) % 16) + 16) % 16
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1681,8 +1719,10 @@
             let H = numberToArray(H4, 4, t)
             const K = K4_HEX.map((n) => numberToArray(n, 4, t))
             for (let chunk = 0; chunk < padded.length / 16; chunk++) {
+                await tock()
                 const block = padded.slice(chunk * 16, chunk * 16 + 16)
                 const W = []; for (let i = 0; i < 4; i++) W.push(block.slice(i * 4, i * 4 + 4))
+                await tock()
                 for (let tt = 4; tt < rounds; tt++) W.push(addManyArrays4(sigma1_4(W[tt - 2], t), W[tt - 3], sigma0_4(W[tt - 4], t), W[0]))
                 let a = H, b = rotrArrays4(H, 1), c2 = rotrArrays4(H, 2), d = rotrArrays4(H, 3), e = rotrArrays4(H, 4 % 4), f = rotrArrays4(H, 1), g = rotrArrays4(H, 2), h = rotrArrays4(H, 3)
                 // note: e/f/g/h above are rotations of H, same toy init as before — replace with distinct if you want
@@ -1692,10 +1732,11 @@
                     h = g; g = f; f = e; e = addArrays4(d, T1, t); d = c2; c2 = b; b = a; a = addArrays4(T1, T2, t)
                 }
                 H = addArrays4(H, a, t)
+                await tock()
             }
             return H
         }
-        const sha256DSL4 = (L, ctx, t = 1, rounds = 4) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL4FromBits(m, ctx, t, rounds) } }
+        const sha256DSL4 = async (L, ctx, t = 1, rounds = 4) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL4FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA8 — block 32, length 8, rounds 8 ============
         const rotrArrays8 = (arr, k) => [...arr.slice(8 - k), ...arr.slice(0, 8 - k)]
@@ -1711,7 +1752,7 @@
         const sigma1_8 = (x, t = 1) => xorArrays(xorArrays(rotrArrays8(x, 4), rotrArrays8(x, 6)), shrArrays8(x, 2, t))
         const K8_HEX = [0x98, 0x91, 0xcf, 0xa5, 0x5b, 0xf1, 0xa4, 0xd5]
         const H8 = 0x67
-        const sha256DSL8FromBits = (messageBits, ctx, t = 1, rounds = 8) => {
+        const sha256DSL8FromBits = async (messageBits, ctx, t = 1, rounds = 8) => {
             const L = messageBits.length
             const k = (24 - ((L + 1) % 32) + 32) % 32
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1719,20 +1760,24 @@
             let H = numberToArray(H8, 8, t)
             const K = K8_HEX.map((n) => numberToArray(n, 8, t))
             for (let chunk = 0; chunk < padded.length / 32; chunk++) {
+                await tock()
                 const block = padded.slice(chunk * 32, chunk * 32 + 32)
                 const W = []; for (let i = 0; i < 4; i++) W.push(block.slice(i * 8, i * 8 + 8))
                 for (let tt = 4; tt < rounds; tt++) W.push(addManyArrays8(sigma1_8(W[tt - 2], t), W[tt - 3], sigma0_8(W[tt - 4], t), W[0]))
                 let a = H, b = rotrArrays8(H, 1), c2 = rotrArrays8(H, 2), d = rotrArrays8(H, 3), e = rotrArrays8(H, 4), f = rotrArrays8(H, 5), g = rotrArrays8(H, 6), h = rotrArrays8(H, 7)
                 for (let tt = 0; tt < rounds; tt++) {
+                    await tock()
+                    
                     const T1 = addManyArrays8(h, Sigma1_8(e), Ch8(e, f, g), K[tt % K.length], W[tt % W.length])
                     const T2 = addManyArrays8(Sigma0_8(a), Maj8(a, b, c2))
                     h = g; g = f; f = e; e = addArrays8(d, T1, t); d = c2; c2 = b; b = a; a = addArrays8(T1, T2, t)
                 }
                 H = addArrays8(H, a, t)
+                await tock()
             }
             return H
         }
-        const sha256DSL8 = (L, ctx, t = 1, rounds = 8) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL8FromBits(m, ctx, t, rounds) } }
+        const sha256DSL8 = async (L, ctx, t = 1, rounds = 8) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL8FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA16 — block 64, length 16, rounds 16 ============
         const rotrArrays16 = (arr, k) => [...arr.slice(16 - k), ...arr.slice(0, 16 - k)]
@@ -1748,7 +1793,7 @@
         const sigma1_16 = (x, t = 1) => xorArrays(xorArrays(rotrArrays16(x, 7), rotrArrays16(x, 11)), shrArrays16(x, 4, t))
         const K16_HEX = [0x2f98, 0x4491, 0xfbcf, 0xdba5, 0xc25b, 0x11f1, 0x82a4, 0x5ed5, 0xaa98, 0x5b01, 0x85be, 0x7dc3, 0x5d74, 0xb1fe, 0x06a7, 0xf174]
         const H16 = 0x6a09
-        const sha256DSL16FromBits = (messageBits, ctx, t = 1, rounds = 16) => {
+        const sha256DSL16FromBits = async (messageBits, ctx, t = 1, rounds = 16) => {
             const L = messageBits.length
             const k = (48 - ((L + 1) % 64) + 64) % 64
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1756,20 +1801,24 @@
             let H = numberToArray(H16, 16, t)
             const K = K16_HEX.map((n) => numberToArray(n, 16, t))
             for (let chunk = 0; chunk < padded.length / 64; chunk++) {
+                await tock()
                 const block = padded.slice(chunk * 64, chunk * 64 + 64)
                 const W = []; for (let i = 0; i < 4; i++) W.push(block.slice(i * 16, i * 16 + 16))
+                await tock()
                 for (let tt = 4; tt < rounds; tt++) W.push(addManyArrays16(sigma1_16(W[tt - 2], t), W[tt - 3], sigma0_16(W[tt - 4], t), W[0]))
                 let a = H, b = rotrArrays16(H, 1), c2 = rotrArrays16(H, 2), d = rotrArrays16(H, 3), e = rotrArrays16(H, 4), f = rotrArrays16(H, 5), g = rotrArrays16(H, 6), h = rotrArrays16(H, 7)
                 for (let tt = 0; tt < rounds; tt++) {
+                    await tock()
                     const T1 = addManyArrays16(h, Sigma1_16(e), Ch16(e, f, g), K[tt % K.length], W[tt % W.length])
                     const T2 = addManyArrays16(Sigma0_16(a), Maj16(a, b, c2))
                     h = g; g = f; f = e; e = addArrays16(d, T1, t); d = c2; c2 = b; b = a; a = addArrays16(T1, T2, t)
                 }
                 H = addArrays16(H, a, t)
+                await tock()
             }
             return H
         }
-        const sha256DSL16 = (L, ctx, t = 1, rounds = 16) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL16FromBits(m, ctx, t, rounds) } }
+        const sha256DSL16 = async (L, ctx, t = 1, rounds = 16) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL16FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA32 — block 128, length 32, rounds 32 ============
         const rotrArrays32 = (arr, k) => [...arr.slice(32 - k), ...arr.slice(0, 32 - k)]
@@ -1785,7 +1834,7 @@
         const sigma1_32 = (x, t = 1) => xorArrays(xorArrays(rotrArrays32(x, 17), rotrArrays32(x, 19)), shrArrays32(x, 10, t))
         const K32_HEX = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967]
         const H32 = 0x6a09e667
-        const sha256DSL32FromBits = (messageBits, ctx, t = 1, rounds = 32) => {
+        const sha256DSL32FromBits = async (messageBits, ctx, t = 1, rounds = 32) => {
             const L = messageBits.length
             const k = (96 - ((L + 1) % 128) + 128) % 128
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1793,10 +1842,12 @@
             let H = numberToArray(H32, 32, t)
             const K = K32_HEX.map((n) => numberToArray(n, 32, t))
             for (let chunk = 0; chunk < padded.length / 128; chunk++) {
+                await tock()
                 const block = padded.slice(chunk * 128, chunk * 128 + 128)
                 const W = []; for (let i = 0; i < 4; i++) W.push(block.slice(i * 32, i * 32 + 32))
                 for (let tt = 4; tt < rounds; tt++) W.push(addManyArrays32(sigma1_32(W[tt - 2], t), W[tt - 3], sigma0_32(W[tt - 4], t), W[0]))
                 let a = H, b = rotrArrays32(H, 1), c2 = rotrArrays32(H, 2), d = rotrArrays32(H, 3), e = rotrArrays32(H, 4), f = rotrArrays32(H, 5), g = rotrArrays32(H, 6), h = rotrArrays32(H, 7)
+                await tock()
                 for (let tt = 0; tt < rounds; tt++) {
                     const T1 = addManyArrays32(h, Sigma1_32(e), Ch32(e, f, g), K[tt % K.length], W[tt % W.length])
                     const T2 = addManyArrays32(Sigma0_32(a), Maj32(a, b, c2))
@@ -1806,7 +1857,7 @@
             }
             return H
         }
-        const sha256DSL32 = (L, ctx, t = 1, rounds = 32) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL32FromBits(m, ctx, t, rounds) } }
+        const sha256DSL32 = async (L, ctx, t = 1, rounds = 32) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL32FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA64 — block 256, length 64, rounds 64 ============
         const rotrArrays64 = (arr, k) => [...arr.slice(64 - k), ...arr.slice(0, 64 - k)]
@@ -1822,7 +1873,7 @@
         const sigma1_64 = (x, t = 1) => xorArrays(xorArrays(rotrArrays64(x, 19), rotrArrays64(x, 61)), shrArrays64(x, 6, t))
         const K64_HEX = [0x428a2f98d728ae22n, 0x7137449123ef65cdn, 0xb5c0fbcfec4d3b2fn, 0xe9b5dba58189dbbcn, 0x3956c25bf348b538n, 0x59f111f1b605d019n, 0x923f82a4af194f9bn, 0xab1c5ed5da6d8118n, 0xd807aa98a3030242n, 0x12835b0145706fben, 0x243185be4ee4b28cn, 0x550c7dc3d5ffb4e2n, 0x72be5d74f27b896fn, 0x80deb1fe3b1696b1n, 0x9bdc06a725c71235n, 0xc19bf174cf692694n, 0xe49b69c19ef14ad2n, 0xefbe4786384f25e3n, 0x0fc19dc68b8cd5b5n, 0x240ca1cc77ac9c65n, 0x2de92c6f592b0275n, 0x4a7484aa6ea6e483n, 0x5cb0a9dcbd41fbd4n, 0x76f988da831153b5n, 0x983e5152ee66dfabn, 0xa831c66d2db43210n, 0xb00327c898fb213fn, 0xbf597fc7beef0ee4n, 0xc6e00bf33da88fc2n, 0xd5a79147930aa725n, 0x06ca6351e003826fn, 0x142929670a0e6e70n, 0x27b70a8546d22ffcn, 0x2e1b21385c26c926n, 0x4d2c6dfc5ac42aedn, 0x53380d139d95b3dfn, 0x650a73548baf63den, 0x766a0abb3c77b2a8n, 0x81c2c92e47edaee6n, 0x92722c851482353bn, 0xa2bfe8a14cf10364n, 0xa81a664bbc423001n, 0xc24b8b70d0f89791n, 0xc76c51a30654be30n, 0xd192e819d6ef5218n, 0xd69906245565a910n, 0xf40e35855771202an, 0x106aa07032bbd1b8n, 0x19a4c116b8d2d0c8n, 0x1e376c085141ab53n, 0x2748774cdf8eeb99n, 0x34b0bcb5e19b48a8n, 0x391c0cb3c5c95a63n, 0x4ed8aa4ae3418acbn, 0x5b9cca4f7763e373n, 0x682e6ff3d6b2b8a3n, 0x748f82ee5defb2fcn, 0x78a5636f43172f60n, 0x84c87814a1f0ab72n, 0x8cc702081a6439ecn, 0x90befffa23631e28n, 0xa4506cebde82bde9n, 0xbef9a3f7b2c67915n, 0xc67178f2e372532bn]
         const H64 = 0x6a09e667f3bcc908n
-        const sha256DSL64FromBits = (messageBits, ctx, t = 1, rounds = 64) => {
+        const sha256DSL64FromBits = async (messageBits, ctx, t = 1, rounds = 64) => {
             const L = messageBits.length
             const k = (192 - ((L + 1) % 256) + 256) % 256
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1843,7 +1894,7 @@
             }
             return H
         }
-        const sha256DSL64 = (L, ctx, t = 1, rounds = 64) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL64FromBits(m, ctx, t, rounds) } }
+        const sha256DSL64 = async (L, ctx, t = 1, rounds = 64) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL64FromBits(m, ctx, t, rounds) } }
 
         // ============ SHA128 — block 512, length 128, rounds 128 ============
         const rotrArrays128 = (arr, k) => [...arr.slice(128 - k), ...arr.slice(0, 128 - k)]
@@ -1859,7 +1910,7 @@
         const sigma1_128 = (x, t = 1) => xorArrays(xorArrays(rotrArrays128(x, 19), rotrArrays128(x, 61)), shrArrays128(x, 6, t))
         const K128_HEX = K64_HEX.map((x, i) => (x << 64n) | K64_HEX[(i + 1) % K64_HEX.length])
         const H128 = (0x6a09e667f3bcc908n << 64n) | 0xbb67ae8584caa73bn
-        const sha256DSL128FromBits = (messageBits, ctx, t = 1, rounds = 128) => {
+        const sha256DSL128FromBits = async (messageBits, ctx, t = 1, rounds = 128) => {
             const L = messageBits.length
             const k = (384 - ((L + 1) % 512) + 512) % 512
             let padded = [...messageBits, one(t)]; for (let i = 0; i < k; i++) padded.push(zero(t))
@@ -1880,7 +1931,7 @@
             }
             return H
         }
-        const sha256DSL128 = (L, ctx, t = 1, rounds = 128) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: sha256DSL128FromBits(m, ctx, t, rounds) } }
+        const sha256DSL128 = async (L, ctx, t = 1, rounds = 128) => { const m = allocateArray(L, ctx); return { messageVars: m, hash: await sha256DSL128FromBits(m, ctx, t, rounds) } }
 
         //------------------------------------------------------
         
@@ -1967,13 +2018,11 @@
 
             const shaout = await p()
 
-            const stats = () => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t ${globalCtx.ticks ?? 0} ticks \t\t\t${Object.keys(globalCtx.memo ?? {}).length} cache entries`
+            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t\t ${globalCtx.ticks ?? 0} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries`
                 
             try {
 
                 console.log("Preparing AST...") 
-
-
 
                 const output = Array(8).fill(undefined)
                 
@@ -1997,8 +2046,11 @@
                 shaout(greet, "pink")
 
                 progress("starting...", "cyan")
-                shaout(`${greet} preparing query for the solver...`, "pink")
-
+                shaout(`${greet} preparing query for the solver... ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
+                const expcount = setInterval(async () => {
+                    shaout(`${greet} ${globalCtx.solverStarted ? 'running solver...' : 'preparing query for the solver....'} ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
+                }, 10)
+                
                 const ast = ({
                     sha4: () => sha256DSL4(bits, ctx3, 1, rounds),
                     sha8: () => sha256DSL8(bits, ctx3, 1, rounds),
@@ -2010,12 +2062,12 @@
 
                 if (!ast) throw "\nSHA AST reduction can only have 4,8,16,32,64,128 bits!\n"
                 
-                const hash = ast()
+                const hash = await ast()
                 
                 const allquery = []
 
                 output.forEach((x, i) => {
-                    if (i >= (cfg.toy ? 8:256)) return;
+                    if (i >= (cfg.shaBits)) return;
                     if (x === true) {
                         allquery.push(hash.hash[i])
                     } else if (x === false) {
@@ -2040,6 +2092,9 @@
 
                 try {
                     console.log("Solving sha...") 
+
+                    globalCtx.solverStarted = true
+                    
                     shaout(`${greet} running solver...`, "pink")
                     const res = await solve(exp)
                     if (cfg.logRes) console.log(res)
@@ -2068,7 +2123,7 @@
 
                     } else {  
                         const ev = evaluate(exp, numberToInput(solutionToNum(res)));
-                        shaout(`${greet} solution found: ${solutionToNum(res)}; evaluate is ${ev};  ${stats()}`, ev ? "yellow" : "red")
+                        shaout(`${greet} solution found: ${solutionToNum(res)};  ${stats()}`, ev ? "yellow" : "red")
                     }
 
                 } catch (e) {
@@ -2076,6 +2131,8 @@
                     shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
                     progress("interrupted!", "red")
                     console.log(globalCtx.memo)
+                } finally {
+                    clearInterval(expcount)
                 }
             } catch (e) {
                 console.error(e)
