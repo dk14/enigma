@@ -129,6 +129,16 @@ Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
 
 > More benchmark tests (on 4-bit sha, for input-bits++) show "solver = optimal enumeration over canonical (aka non-redundant, natural) input cases, up to 100% branch coverage (a proof for circuit)". Sometimes solver solves faster for higher-input-bit case because of the nature of the required output.
 
+Experimental Proof-of-Poly: 
+
+<img title="a title" alt="Alt text" src="./proof-of-poly.png">
+
+Linear scale to amount of expressions in DAG 
+> to not be confused with tree - trees blow exponentially for sha256, DAG does not. Solver has stable ids, issued on construction, solver does not introduce new ids.
+> Redundant increase of bits (for given DAG) has no effect on solver's performance.
+
+Poly in size of DAG, poly-like in `inputBits`. Poly in rounds, poly in output bits.
+
 ----
 Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
 
