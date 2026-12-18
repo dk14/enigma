@@ -126,7 +126,7 @@ Benchmark:
 
 Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
 > need to confirm cubic with better low-level performance, eg webassembly AssemblyScript, to see more variables - OR see below for indirect confirmation for 4-bit sha).
-> **I know how to do, pero this needs funds: donate or invest into doomsday explorer, for AssemblyScript SAT-solver open-source**. Don't worry about NSA interfering - they know :).
+> **I know how to do, pero this needs funds: donate or invest into doomsday explorer, for [AssemblyScript SAT-solver open-source](https://github.com/dk14/solver-wasm/)**. Don't worry about NSA interfering - they know :).
 
 ------
 > More benchmark tests (on 4-bit sha, for input-bits++) show "solver = optimal enumeration over canonical (aka non-redundant, natural) input cases, up to 100% branch coverage (a proof for circuit)". Sometimes solver solves faster for higher-input-bit case because of the nature of the required output.
