@@ -135,14 +135,17 @@ Experimental Proof-of-Poly:
 
 <img title="a title" alt="Alt text" src="./proof-of-poly.png">
 
-Poly scale to amount of expressions in DAG 
-> to not be confused with tree - trees blow exponentially for sha256, DAG does not. Solver has stable ids, issued on construction, solver does not introduce new ids.
+Poly scale to amount of expressions in DAG. Amount of direct relations between expressions, to be precise (that is why cubic to expressions)
+> DAG to not be confused with tree - trees blow exponentially for sha256, DAG does not. Solver has stable ids, issued on construction, solver does not introduce new ids.
 > Redundant increase of bits (for given DAG) has no effect on solver's performance.
+>
+> 
+> Q: Is EXP worst-case realizable for solver? Worse than EXP? 1) EXP can be realized in theory, but requires attacker (against solver) computing a truly non-linear circuit , which is EXP time in itself. 2) Worse than EXP is not realizable - memoization prevents that.
 
 Poly in size of DAG, poly-like in `inputBits`. Poly in rounds, poly in output bits.
 
 ----
-Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (digidoom.org) interact with informal public about such discovery?
+Q: Okay, "lazy-DNF solver beats monoculture solvers. Whole public relies on SHA256. I (researcher) mined a block for doomsday project "bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg", how do we (https://digidoom.org) interact with informal public about such discovery?
 
 A: Safe public demonstration needs “expensive crazy hype” around it, so no one would believe it at first. it gives time for orgs and users to migrate.
 
