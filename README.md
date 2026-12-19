@@ -133,9 +133,8 @@ Linear scale to bits and rounds. Cubic scale to amount of input bit-variables.
 
 Experimental Proof-of-Poly: 
 
-<img title="a title" alt="Alt text" src="./proof-of-poly.png">
 
-Linear scale to amount of expressions in DAG 
+Poly scale to amount of expressions in DAG 
 > to not be confused with tree - trees blow exponentially for sha256, DAG does not. Solver has stable ids, issued on construction, solver does not introduce new ids.
 > Redundant increase of bits (for given DAG) has no effect on solver's performance.
 
