@@ -396,6 +396,7 @@
 
         //todo make Map for pos and neg
 
+        
         const and = (...arr) => {
             if (!globalCtx.counter) globalCtx.counter = 0
             globalCtx.counter++
@@ -420,10 +421,10 @@
                 xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? a.id) ^ (b.xhash ?? b.id)) ^ decorrelate()
             }))
 
-            const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
-            const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
+            //const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
+            //const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
 
-            return {...self, posPath, negPath}
+            return self
         }
 
         const or = (...arr) => {
@@ -451,10 +452,10 @@
                 xhash: arr.length === 0 ? 0 : arr.reduce((a, b) => (a.xhash ?? (a.id ?? a)) ^ (b.xhash ?? (b.id ?? b))) ^ decorrelate()
             }))
 
-            const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
-            const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
+            //const posPath = new Set(arr.filter(x => x.op !== 'not').map(x => [...(x.posPath ?? new Set()), self]).flat())
+            //const negPath = new Set(arr.filter(x => x.op === 'not').map(x => [...(x.negPath ?? new Set()), self]).flat())
 
-            return {...self, posPath, negPath}
+            return self
         }
 
         const not = (exp) => {
@@ -478,8 +479,8 @@
                 maxwideness: exp.maxwideness ?? 0,
                 pos: exp.neg,
                 neg: exp.pos,
-                posPath: exp.negPath,
-                negPath: exp.posPath,
+                //posPath: exp.negPath,
+                //negPath: exp.posPath,
                 xhash: (exp.xhash ?? (exp.id ?? exp) ^ decorrelate())
             }))
         }
@@ -492,7 +493,7 @@
         // High-level DSL for algorithms
 
         const xor = (a, b) => or(and(a, not(b)), and(not(a), b))
-        const allocateArray = (n, ctx) => Array(n).fill(0).map(x => v(ctx))
+        const allocateArray = (n) => Array(n).fill(0).map(x => v())
         const appendArrays = (arr1, arr2) => [...arr1, ...arr2]
         const andArrays = (arr1, arr2) => arr1.map((x, i) => and(x, arr2[i]))
         const orArrays = (arr1, arr2) => arr1.map((x, i) => or(x, arr2[i]))
@@ -719,7 +720,7 @@
         if (!globalCtx.memoStats) globalCtx.memoStats = {}
         const key = memoKey(exp, posPrefix, negPrefix, k);
         if (result === undefined) {
-            if (globalCtx.memo[key] && !globalCtx.memo[key] === UNDEF) throw "collision!! UNDEF override! : " + key + "  " + globalCtx.memo[key]
+            if (globalCtx.memo[key] && !globalCtx.memo[key] === UNDEF) throw "collision!! UNDEF override with UNDEF! : " + key + "  " + globalCtx.memo[key]
             globalCtx.memo[key] = UNDEF
         } else {
             result.prefixes = new Map()
@@ -732,7 +733,7 @@
             if (!globalCtx.memo[key]) {
                 globalCtx.memo[key] = { done: false, values: [ result ] }
             } else {
-                if (globalCtx.memo[key] === UNDEF) throw `collision ${key}! UNDEF override with solution: ${JSON.stringify(result)}`
+                if (globalCtx.memo[key] === UNDEF) throw `collision ${key} ${show(exp)}! UNDEF override with solution: ${show(result.result)}`
                 if (!globalCtx.memo[key].done) {
                     const same = globalCtx.memo[key].values[result.count]
                     if (same) {
@@ -812,6 +813,17 @@
                 op: "and",
                 id: exp.id ?? exp,
                 data : () => [exp]
+            }
+        }
+
+        let synthCount = 0
+        const syntheticAndM = (...arr) => {
+            synthCount++
+            return {
+                id: synthCount,
+                synthetic: true,
+                op: "and",
+                data : () => arr
             }
         }
 
@@ -908,15 +920,24 @@
 
         const contradicts = (exp, pos, neg) => (isGenNotVal(exp) && pos.includes(getid(exp))) || (isGenVal(exp) && neg.includes(getid(exp)))
 
-        const limit = 10000000
+        const limit = 100000000
 
         const solve = async (exp) => {
-            const res = (await solveG(exp, [], [], undefined, 0).next())
-            await progressStats()
-            const result = res.value?.result
-            if (!result && !res.done) throw "undefined is partial!"
+            if (globalCtx.solveF) {
+                const [res, cont] = await solveF(exp)
+                await progressStats()
+                return res?.result
 
-            return result
+            } else {
+                const res = (await solveG(exp, [], [], undefined, 0).next())
+                await progressStats()
+                const result = res.value?.result
+                if (!result && !res.done) throw "undefined is partial!"
+
+                return result
+
+            }
+            
         }
         
         const progress =  () => globalCtx.progress ?? (() => {})
@@ -928,7 +949,7 @@
         }
 
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
-            if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0) {
+            if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0 || globalCtx.counter % (globalCtx.reportRate ?? 10000) === 0) {
                 await progressStats()
             }
 
@@ -944,7 +965,8 @@
         const solveF = async (exp) => {
 
             //------ Helpers
-            const finish = (exp, r, pos, neg, snapPos, snapNeg, k) => {
+            const finish = (exp, r, pos, neg, snapPos, snapNeg, k, label) => {
+                //if ((exp.id ?? exp) === 38 && r === undefined) throw `break #38: pos=${snapPos} neg=${snapNeg} exp=${show(exp)} label=${label}`
                 if (!snapPos) throw "forgot snapPos"
                 if (!r) { memoize(exp, snapPos, snapNeg, k, undefined); return undefined}
                 const res = {result: r, pos, neg, count: show(r)}
@@ -958,31 +980,37 @@
 
             let frame = {cont: () => {}}
 
+            let callId = 0
+
             //------ DSL
-            const ret = (res) => {return {cont: frame.caller ?? (async () =>  exit([res, cont])), out: res, done: true}}
-            const then = (caller) => {return {...frame, cont: caller}}
-            const exit = (res) =>  {return {out: res, finished: true}}
+            const ret = (res, comment) => {return {tag: frame.tag, operator: "ret-" + (frame.id ?? 0) + (res === undefined ? '-UNDEF' : ''), id: frame.id ?? 0, comment, cont: frame.caller ?? (async () =>  exit([res, undefined])), out: res, done: true}}
+            const then = (tag, caller, datum) => {return {tag, operator: "then-" + (frame.id ?? 0), id: (frame.id ?? 0), datum, caller: frame.caller, vars: frame.vars, args: frame.args, cont: caller}}
+            const exit = (res) =>  {return {tag: frame.tag, operator: "exit-" + (frame.id ?? 0), id: (frame.id ?? 0), out: res, finished: true}}
             
-            const call = (procedure, input, callerF, novars = false, noargs = false) => {
+            const call = (tag, procedure, input, callerF, novars = false, noargs = false) => {
+                callId++
                 //callFrame can be stored per callId in Map as well, here we store in closures
                 const parentCaller = frame.caller
                 const parentArgs = frame.args
                 const parentVars = frame.vars
+                const parentCallId = frame.id
 
-                const recallerAll = (...args) => { frame.caller = parentCaller; frame.args = parentArgs; frame.vars = parentVars; return callerF(...args)}
-                const recallerNoVars = (...args) => { frame.caller = parentCaller; frame.args = parentArgs; return callerF(...args)}
-                const recallerNoArgs = (...args) => { frame.caller = parentCaller; frame.vars = parentVars; return callerF(...args)}
-                const recallerNada = (...args) => { frame.caller = parentCaller; return callerF(...args)}
+                const recallerAll = async (...args) => { frame.prevId = frame.id; frame.id = parentCallId; frame.caller = parentCaller; frame.args = parentArgs; frame.vars = parentVars; return await callerF(...args)}
+                const recallerNoVars = async (...args) => { frame.prevId = frame.id; frame.id = parentCallId; frame.caller = parentCaller; frame.args = parentArgs; return await callerF(...args)}
+                const recallerNoArgs = async (...args) => { frame.prevId = frame.id; frame.id = parentCallId; frame.caller = parentCaller; frame.vars = parentVars; return await callerF(...args)}
+                const recallerNada = async (...args) => { frame.prevId = frame.id; frame.id = parentCallId; frame.caller = parentCaller; return await callerF(...args)}
                 const pickRecall = novars && noargs ? recallerNada : (novars ? recallerNoVars : (noargs ? recallerNoArgs : recallerAll))
 
-                return {args: input, done: false, caller: pickRecall, cont: procedure}
+                return {tag, operator: "call-" + callId, id: callId, args: input, done: false, caller: pickRecall, cont: procedure}
             }
 
-            const yield = (res, cont) => {return {cont: frame.caller ?? (async () =>  exit([res, cont])), out: [res, cont], done: false}}
+            const yield = (res, cont) => {return {tag: frame.tag ?? "root", operator: "yield-" + (frame.id ?? 0)  + (res === undefined ? '-UNDEF-' : ''), id: (frame.id ?? 0), cont: frame.caller ?? (async () =>  exit([res, cont])), out: [res, cont], done: false}}
 
+            //------- Solver
             const init = (caller) => async ({exp, posPrefix, negPrefix, k, nesting}) => {
                 const snapPos = [...posPrefix], snapNeg = [...negPrefix]
                 frame.vars.snapPos = snapPos; frame.vars.snapNeg = snapNeg
+                frame.vars.posPrefix = [...posPrefix]; frame.vars.negPrefix = [...negPrefix]
                 
                 if (!globalCtx.ticks) globalCtx.ticks = 0
                 if (!globalCtx.steps) globalCtx.steps = 0
@@ -995,14 +1023,14 @@
                 if (mm.hit) {
                     if (mm.value !== undefined) {
                         const iterable = Object.values(mm.value.values)
-                        const cont = (i) => () => {
+                        const cont = (i) => async () => {
                             return i === iterable.length ?  ret() : yield(iterable[i],  cont(i + 1))
                         }
                         return yield(iterable[0], cont(1))
                     } else {
                         return ret()
                     }
-                } else return then(caller)
+                } else return then(`leafs`, caller)
             }
 
             const leafs = (caller) =>  async ({exp, posPrefix, negPrefix, k, snapPos, snapNeg}) => {
@@ -1012,46 +1040,50 @@
             
                 if (!exp.op) { 
                     if (negPrefix.some(x => x === exp)) {
-                        finish(exp, undefined, null, null, snapPos, snapNeg, k)
+                        finish(exp, undefined, null, null, snapPos, snapNeg, k , "leaf")
                         finishMemoize(exp, snapPos, snapNeg, k)  
-                        return ret()
+                        return ret(undefined, `leaf-contradiction ${exp} from neg: ${negPrefix}`)
                     }
 
                     if (!posPrefix.some(x => x === exp)) posPrefix.push(exp)
 
-                    return yield(finish(exp, [...posPrefix], [...negPrefix], snapPos, snapNeg), () => {
+                    return yield(finish(exp, exp, [...posPrefix], [...negPrefix], snapPos, snapNeg), async () => {
                         finishMemoize(exp, snapPos, snapNeg, k)  
                         return ret()
                     })
                 } else if (exp.op === 'not') {
                     if (exp.exp().op) throw "needs denot!"
                     if (posPrefix.some(x => x === exp.exp())) {
-                        finish(exp, undefined, null, null, snapPos, snapNeg, k)
+                        finish(exp, undefined, null, null, snapPos, snapNeg, k, "-leaf")
                         finishMemoize(exp, snapPos, snapNeg, k)  
-                        return ret()
+                        return ret(undefined, `leaf-contradiction -${exp.exp()} from pos: ${posPrefix}`)
                     }
                     
                     if (!negPrefix.some(x => x === exp.exp())) negPrefix.push(exp.exp())
 
-                    return yield(finish(exp, exp, [...posPrefix], [...negPrefix], snapPos, snapNeg), () => {
+                    return yield(finish(exp, exp, [...posPrefix], [...negPrefix], snapPos, snapNeg), async () => {
                         finishMemoize(exp, snapPos, snapNeg, k)  
                         return ret() 
                     })
                 }
 
-                return then(caller)
+                return then(`AND-OR`, caller)
             }
 
             const andOr = (caller) => async ({exp, posPrefix, negPrefix, k, nesting, snapPos, snapNeg}) => {
                 const data = exp.data()
                 let count = 0
 
+                if ((new Set(posPrefix).intersection(new Set(negPrefix))).size > 0){
+                    throw `[${exp.id}] prefix poisoned: pos=${posPrefix} neg=${negPrefix}\n${show(exp)}`
+                }
+
                 if (exp.op === 'and') {
                     const extra = data.filter(x => isSomeVal(x))
                     for (let x of extra) {
                         if (contradicts(x, posPrefix, negPrefix)) { 
-                            finish(exp, undefined, null, null, snapPos, snapNeg, k); finishMemoize(exp, snapPos, snapNeg, k)  
-                            return ret()
+                            finish(exp, undefined, null, null, snapPos, snapNeg, k, "extra"); finishMemoize(exp, snapPos, snapNeg, k)  
+                            return ret(undefined, `leaf-contradiction for ${x.negative ? '-': ''}${x.exp? x.exp() : x} in pos=${posPrefix} neg=${negPrefix}`)
                         }
                         if (isVal(x)) {addPos(posPrefix, x)} else if (isNotVal(x)) addNeg(negPrefix, x)
                     }
@@ -1061,14 +1093,14 @@
                     if (!globalCtx.disabelGenVal) {
                         const tempPos = [...posPrefix], tempNeg = [...negPrefix]
                         for (let x of data) {
-                            if (contradicts(x, tempPos, tempNeg)) {globalCtx.cutoffs++; return ret()}
+                            if (contradicts(x, tempPos, tempNeg)) {globalCtx.cutoffs++; return ret(undefined, `genvar-contradiction`)}
                             if (isGenVal(x)) { addPos(tempPos, x) } else if (isGenNotVal(x)) addNeg(tempNeg, x)
                         }
                     }
                     
                     const positions = toSolve.map(_ => 1), limits = toSolve.map(exp => exp.data().length)
 
-                    const incrementAtPosition = (pos) => { //odometer
+                    const incrementAtPosition = (pos) => { //------odometer
                         if (positions.length === 0) return false
                         let j = pos
                         while (j >= 0) { positions[j]++; if (positions[j] > limits[j]) {positions[j] = 1; j-- } else return true}
@@ -1076,40 +1108,43 @@
                         return false
                     }
 
-                    const loop = async () => { //odometer's loop
+                    const loop = async () => { //-----odometer's loop
+                    
                         const accFinit = { result: [], pos: [...posPrefix], neg: [...negPrefix] }
                         const variationsEnded = async () => {
                             if(!incrementAtPosition(positions.length - 1)) {
                                 if(count === 0) {
                                     globalCtx.ticks++
-                                    finish(exp, undefined, null, null, snapPos, snapNeg, k); finishMemoize(exp, snapPos, snapNeg, k)  
+                                    finish(exp, undefined, null, null, snapPos, snapNeg, k, "zero-count"); finishMemoize(exp, snapPos, snapNeg, k)  
                                     return ret()
                                 } else {
                                     finishMemoize(exp, snapPos, snapNeg, k) 
                                     return ret()
                                 }
                             }
-                            return then(loop)
+                            return then(`loop`, loop)
                         }
 
                         const variationsCollapsed = (i) => async () => { // todo track counters per ii
                              if (!incrementAtPosition(i)) return ret() 
-                             else return then(loop)
+                             else return then(`loop`, loop)
                         }
 
                         const cont = (ii, accF, tails = []) => async () => { // loop through variations of success
-                            const acc = accF[ii]
+                            if (ii === -1) return then("variator-end", variationsEnded)
+
+                            const accc = accF[ii]
+                            const acc = { result: [...accc.result], pos: [...accc.pos], neg: [...accc.neg] }
 
                             if (ii === toSolve.length) {
-                                const resexp = and(...(dedupById(compactify(and(...[...extra, ...acc.result])).data(), getid)))                 
+                                count++
+                                const resexp = syntheticAndM(...(dedupById(compactify(syntheticAndM(...[...extra, ...acc.result])).data(), getid)))                 
                                 globalCtx.ticks++
 
                                 return yield(
-                                    finish(exp, resexp, [...acc.pos], [...acc.neg], snapPos, snapNeg, k), () => cont(ii - 1, accF, tails), 
+                                    finish(exp, resexp, [...acc.pos], [...acc.neg], snapPos, snapNeg, k), 
                                     cont(ii - 1, accF, tails))
                             }
-
-                            if (ii === -1) return then(variationsEnded)
 
                             const process = async ({out}) => {
                                 if (out) {
@@ -1118,18 +1153,42 @@
                                     
                                     const newacc = { result: [...acc.result], pos: [...acc.pos], neg: [...acc.neg] }
                                     newacc.result = dedupById([...acc.result, r.result], getid)
+
+                                    if ((new Set(r.pos).intersection(new Set(r.neg))).size > 0){
+                                        throw `[${exp.id}] result poisoned ${ii}: pos=${r.pos} neg=${r.neg}\n${show(toSolve[ii])}`
+                                    }
                                     mergeInto(r.pos, newacc.pos)
                                     mergeInto(r.neg, newacc.neg)
+
+
+                                    if ((new Set(newacc.pos).intersection(new Set(newacc.neg))).size > 0){
+                                        throw `[${exp.id}] acc poisoned ${ii}: pos=${newacc.pos} neg=${newacc.neg}\n${show(toSolve[ii])}`
+                                    }
+
                                     accF[ii + 1] = newacc
 
-                                    return then(cont(ii + 1, accF, tails))
+                                    return then(`variator-success#${ii}`, cont(ii + 1, accF, tails), {acc, newacc, n:  toSolve.length})
                                 } else {
-                                    return then(cont(ii - 1, accF, tails))
+                                    tails[ii] = undefined
+                                    accF[ii] = undefined
+                                    return then(`variator-backtrack#${ii}`, cont(ii - 1, accF, tails))
                                 }
-                            }
+                            }                   
 
                             if (!tails[ii]) {
-                                return call(solverCont, {
+                                if (!globalCtx.disabelGenVal) {
+                                    const x = toSolve[ii]
+                                    if (contradicts(x, acc.pos, acc.neg)) {
+                                        globalCtx.cutoffs++
+                                        return ret()
+                                    }
+                                    if (isGenVal(x)) addPos(acc.pos, x)
+                                    else if (isGenNotVal(x)) addNeg(acc.neg, x)
+                                }
+
+                                if (toSolve[ii].op === 'and') throw "error"
+
+                                return call(`solver-or#${ii}`, solverCont, {
                                     exp: toSolve[ii], 
                                     posPrefix: [...acc.pos], 
                                     negPrefix: [...acc.neg], 
@@ -1137,27 +1196,26 @@
                                     nesting: nesting + 1
                                 }, process)
                             } else {
-                                return call(tails[ii], {}, process)
+                                return call(`solver-tail#${ii}`, tails[ii], {}, process)
                             }    
                         }
-                        return then(cont(0, [accFinit]))
+                        return then(`variator-enter-node#${exp.id ?? exp}`, cont(0, [accFinit]))
                     }
 
-                    return then(loop)
+                    return then("loop-start", loop)
                 } else if (exp.op === 'or'){
-                    if ((new Set(posPrefix).intersection(new Set(negPrefix))).size > 0){throw "prefix poisoned"}
                 
                     if (k === undefined) {
                         const process = async ({out})  => {
                             if (out) {
                                 const [s, cont] = out
-                                return yield(finish(exp, s.result, [...s.pos], [...s.neg], snapPos, snapNeg, k), () => call(cont, {}, process))
+                                return yield(finish(exp, s.result, [...s.pos], [...s.neg], snapPos, snapNeg, k), async () => call("solver-tail-and-k-undef", cont, {}, process))
                             } else {
                                 finishMemoize(exp, snapPos, snapNeg, k)  
                                 return ret()
                             }
                         }
-                        return call(solverCont, {exp: syntheticAnd(exp), posPrefix: [...posPrefix], negPrefix: [...negPrefix], k, nesting: nesting + 1}, process)
+                        return call("solver-and", solverCont, {exp: syntheticAnd(exp), posPrefix: [...posPrefix], negPrefix: [...negPrefix], k, nesting: nesting + 1}, process)
                     } else {
                         const child = data[k - 1]
                         const wrapped = child.op === 'or' ? syntheticAnd(child) : child
@@ -1167,7 +1225,7 @@
                                 globalCtx.ticks++
                                 count++
                                 const [s, cont] = out
-                                return yield(finish(exp, s.result, [...s.pos], [...s.neg], snapPos, snapNeg, k), () => call(cont, {}, process))  
+                                return yield(finish(exp, s.result, [...s.pos], [...s.neg], snapPos, snapNeg, k), async () => call("solver-tail-and", cont, {}, process))  
                             } else {
                                 if (count === 0) {
                                     finish(exp, undefined, null, null, snapPos, snapNeg, k); finishMemoize(exp, snapPos, snapNeg, k)  
@@ -1179,11 +1237,12 @@
                                 return ret()
                             } 
                         }
-                        return call(solverCont, {exp: wrapped, posPrefix: [...posPrefix], negPrefix: [...negPrefix], k:1, nesting: nesting + 1}, process)  
+                        
+                        return call(`solver-and`, solverCont, {exp: wrapped, posPrefix: [...posPrefix], negPrefix: [...negPrefix], k:1, nesting: nesting + 1}, process)  
                     }
                 }
                 
-                return then(caller)
+                return then("exit", caller)
             }
 
             //------ Program
@@ -1191,14 +1250,39 @@
             
             frame = {cont: solverCont, args: {exp, k: undefined, posPrefix: [], negPrefix: [], nesting: 0}}
 
-            const frameLimit = 10000
+            const frameLimit = 1000000000
             let frames = 0
+
+            const trace = []
+            const traceLimit = 3000
+
             while (!frame.finished) {
                 frames++
+                if (trace.length > traceLimit) trace.shift()
+                if (globalCtx.trace) trace.push(frame)
+
                 if (frames > frameLimit) throw `framelimit reached, last frame: ${JSON.stringify(frame)}`
-                if (!frame.vars)frame.vars = {}
-                frame = await frame.cont({...frame.args, ...frame.vars, out: frame.out})
+                if (!frame.vars) frame.vars = {}
+
+                try {
+                    frame = await frame.cont({...frame.args, ...frame.vars, out: frame.out})
+                } catch (e) {
+                    console.log(trace)
+                    throw e
+                }
+                
             }
+
+            if (globalCtx.trace) {
+                console.log("  Memo:")
+                console.log(globalCtx.memo)
+                console.log("  Trace:")
+                console.log(trace)
+                console.log("  Result:")
+                console.log("    " + show(frame.out[0]?.result))
+
+            }
+            
 
             return frame.out
         }
@@ -1327,11 +1411,9 @@
                                 
                                 await new Promise(r => r())
                             
-                                let count = 0
                                 for await (r of res) {
                                     await new Promise(r => r())
                                     
-                                    count++
                                     const newacc = { result: [...acc.result], pos: [...acc.pos], neg: [...acc.neg] }
                                     newacc.result = dedupById([...acc.result, r.result], getid) //todo ensure flatten and proper dedup
                                     mergeInto(r.pos, newacc.pos)
@@ -1508,19 +1590,23 @@
 
         const solveTest = await p()
         solveTest("solve trivial EQ ARRAYS...")
-        const input = 30
-        const ctx2 = await acquireCtx()
-        const arrExp = eqArrays(allocateArray(5, ctx2), numberToArray(input, 5))
-        const solution = await solve(denot(arrExp))
+        const input = 30 //7
 
-        //const solution2 = await solveF(denot(arrExp))
+        const ctx2 = await acquireCtx()
+        ctx2.solveF = true
+        ctx2.trace = true
+        //ctx2.nomemo = true
+        //ctx2.disabelGenVal = true
+
+        const arrExp = eqArrays(allocateArray(5), numberToArray(input, 5))
+        const solution = await solve(denot(arrExp))
 
         const okay = solutionToNum(solution) === input
 
         solveTest("[arraqy_eq test]:\n" + show(solution) + "\n" + solutionToNum(solution) + " should be " + input, okay ? "grey" : "red")
         
         await releaseCtx(ctx2)
-
+        
     })()
         
 
@@ -1788,6 +1874,7 @@
                 for (let t = 0; t < 16; t++) W.push(chunk.slice(t * 32, t * 32 + 32));
 
                 for (let t = 16; t < 64; t++) W.push(addManyArrays(sigma1(W[t - 2], tv), W[t - 7], sigma0(W[t - 15], tv), W[t - 16]));
+                await tock()
 
                 let a = H[0], b = H[1], c2 = H[2], d = H[3];
                 let e = H[4], f = H[5], g = H[6], h = H[7];
@@ -1811,6 +1898,8 @@
                 H[7] = addArrays(H[7], h, tv);
 
             }
+
+            await tock()
 
             return appendArrays(appendArrays(appendArrays(appendArrays(H[0], H[1]), appendArrays(H[2], H[3])),  appendArrays(appendArrays(H[4], H[5]), appendArrays(H[6], H[7]))), []).slice(0, 256);
 
@@ -2116,6 +2205,7 @@
         console.log(":::: REGRESSION TESTS ::::")
         { 
             const bugname = "BUG::::"; const ctx = await acquireCtx(); globalCtx.bug = false;  globalCtx.memo = {}; 
+            ctx.solveF = true
             
             const a = v(ctx), b = v(ctx), c = v(ctx); const A = or(and( or(b, not(a)), or(c, not(a)) ), and(a, b)); const B = and( not(b), not(c) ); const top = and(A, B);
 
@@ -2129,6 +2219,8 @@
         {
             const bugname = "BUG2::::"
             const ctx = await acquireCtx(); globalCtx = ctx; globalCtx.memo = {};
+            ctx.solveF = true
+
             const m = v(ctx); const O = one(m), Z = zero(m); const F = and(O, Z); const expr = xor(xor(m, Z), F);
             console.log(bugname + " should be false: ", evaluate(expr, [false])); // false
             console.log(`${bugname} ${(await solve(denot(not(expr)))) ? 'SAT' : 'UNSAT'} should be SAT`)
@@ -2139,6 +2231,8 @@
         {
             const bugname = "BUG3::::"
             const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; globalCtx.leafs = new Set();
+            ctx.solveF = true
+            
             const h  = [one()]; const e0 = [one()]; const W0 = [one()]; const W1 = [one()]; const T0 = xorMany(h, e0, W0); const e1 = T0; const T1 = xorMany(h, e1, W1); const target = T1[0];
             
             globalCtx.disabelGenVal = false
@@ -2154,6 +2248,8 @@
         {
             const bugname = "BUG4::::"
             const ctx = acquireCtx(); globalCtx = ctx; globalCtx.memo = {}; 
+            ctx.solveF = true
+
             const a = v(ctx), b = v(ctx), c = v(ctx); const g = or(a, b); const left = and(not(g), c); const f= and(left, g)
             const exp = denot(f)
             globalCtx.disabelGenVal = true
@@ -2192,6 +2288,8 @@
             const ctx3 = await acquireCtx()
 
             ctx3.progress = progress
+
+            ctx3.solveF = true
 
             const shaout = await p()
 
@@ -2234,6 +2332,7 @@
                     sha16: () => sha256DSL16(bits, ctx3, 1, rounds),
                     sha32: () => sha256DSL32(bits, ctx3, 1, rounds),
                     sha64: () => sha256DSL64(bits, ctx3, 1, rounds),
+                    sha128: () => sha256DSL64(bits, ctx3, 1, rounds),
                     sha256: () => sha256DSL(bits, ctx3, 1, rounds)
                 })[toy]
 
