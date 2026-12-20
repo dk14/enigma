@@ -812,7 +812,9 @@
                 negative: exp.negative,
                 op: "and",
                 id: exp.id ?? exp,
-                data : () => [exp]
+                data : () => [exp],
+                pos: exp.pos,
+                neg: exp.neg,
             }
         }
 
@@ -833,7 +835,9 @@
                 negative: exp.negative,
                 op: "or",
                 id: exp.id ?? exp,
-                data : () => [exp]
+                data : () => [exp],
+                pos: exp.pos,
+                neg: exp.neg,
             }
         }
 
@@ -857,6 +861,8 @@
                       negative: parity,// todo fix parity
                       op: 'and', // 
                       id: inner.id,
+                      pos: inner.pos,
+                      neg: inner.neg,
                       data: () => inner.data().map(x => denot(syntheticNot(x)))
                     }
                 } else if (inner.op === 'and'){
@@ -864,6 +870,8 @@
                       negative: parity,
                       op: 'or', 
                       id: inner.id,
+                      pos: inner.pos,
+                      neg: inner.neg,
                       data: () => inner.data().map(x => denot(syntheticNot(x)))
                     }
                     
@@ -877,7 +885,9 @@
                     return {
                       negative: false,
                       id: exp.id, op: exp.op,
-                      data: () => exp.data().map(x => denot(x))
+                      data: () => exp.data().map(x => denot(x)),
+                      pos: exp.pos,
+                      neg: exp.neg,
                     }
                                 
                 } else {
@@ -959,6 +969,7 @@
             }
 
         }
+        
 
         //stack and async-generators-free version of solveG.
         //todo: debug
@@ -1015,6 +1026,9 @@
                 if (!globalCtx.ticks) globalCtx.ticks = 0
                 if (!globalCtx.steps) globalCtx.steps = 0
                 if (!globalCtx.cutoffs) globalCtx.cutoffs = 0
+                if (!globalCtx.seen) globalCtx.seen = new Set()
+                if (!globalCtx.seenRel) globalCtx.seenRel = new Set()
+                globalCtx.seen.add(exp.id ?? exp)
                 
                 await progressTicks(posPrefix, negPrefix, k, nesting)
 
@@ -1089,7 +1103,7 @@
                     }
                     
                     const toSolve = data.filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
-
+                    
                     if (!globalCtx.disabelGenVal) {
                         const tempPos = [...posPrefix], tempNeg = [...negPrefix]
                         for (let x of data) {
@@ -1111,7 +1125,9 @@
                     const loop = async () => { //-----odometer's loop
                     
                         const accFinit = { result: [], pos: [...posPrefix], neg: [...negPrefix] }
-                        const variationsEnded = async () => {
+                        const variationsEnded = (solutions = []) =>  async () => {
+                            const failed = solutions.findIndex(x => x === 0)
+                            if (failed !== -1) return then(variationsCollapsed(failed))
                             if(!incrementAtPosition(positions.length - 1)) {
                                 if(count === 0) {
                                     globalCtx.ticks++
@@ -1126,12 +1142,13 @@
                         }
 
                         const variationsCollapsed = (i) => async () => { // todo track counters per ii
+                            globalCtx.cutoffs++
                              if (!incrementAtPosition(i)) return ret() 
                              else return then(`loop`, loop)
                         }
 
-                        const cont = (ii, accF, tails = []) => async () => { // loop through variations of success
-                            if (ii === -1) return then("variator-end", variationsEnded)
+                        const cont = (ii, accF, tails = [], solutions) => async () => { // loop through variations of success
+                            if (ii === -1) return then("variator-end ", variationsEnded(solutions))
 
                             const accc = accF[ii]
                             const acc = { result: [...accc.result], pos: [...accc.pos], neg: [...accc.neg] }
@@ -1143,11 +1160,13 @@
 
                                 return yield(
                                     finish(exp, resexp, [...acc.pos], [...acc.neg], snapPos, snapNeg, k), 
-                                    cont(ii - 1, accF, tails))
+                                    cont(ii - 1, accF, tails, solutions))
                             }
 
                             const process = async ({out}) => {
                                 if (out) {
+                                    
+
                                     const [r, next] = out
                                     tails[ii] = next
                                     
@@ -1160,6 +1179,9 @@
                                     mergeInto(r.pos, newacc.pos)
                                     mergeInto(r.neg, newacc.neg)
 
+                                    if (!solutions[ii])solutions[ii] = 0
+                                    solutions[ii]++
+
 
                                     if ((new Set(newacc.pos).intersection(new Set(newacc.neg))).size > 0){
                                         throw `[${exp.id}] acc poisoned ${ii}: pos=${newacc.pos} neg=${newacc.neg}\n${show(toSolve[ii])}`
@@ -1167,11 +1189,11 @@
 
                                     accF[ii + 1] = newacc
 
-                                    return then(`variator-success#${ii}`, cont(ii + 1, accF, tails), {acc, newacc, n:  toSolve.length})
+                                    return then(`variator-success#${ii}`, cont(ii + 1, accF, tails, solutions), {acc, newacc, n:  toSolve.length})
                                 } else {
                                     tails[ii] = undefined
                                     accF[ii] = undefined
-                                    return then(`variator-backtrack#${ii}`, cont(ii - 1, accF, tails))
+                                    return then(`variator-backtrack#${ii}`, cont(ii - 1, accF, tails, solutions))
                                 }
                             }                   
 
@@ -1188,6 +1210,8 @@
 
                                 if (toSolve[ii].op === 'and') throw "error"
 
+                                if (!globalCtx.disableRelTrack) globalCtx.seenRel.add(`${exp.id},${toSolve[ii].id}}`)
+
                                 return call(`solver-or#${ii}`, solverCont, {
                                     exp: toSolve[ii], 
                                     posPrefix: [...acc.pos], 
@@ -1199,7 +1223,7 @@
                                 return call(`solver-tail#${ii}`, tails[ii], {}, process)
                             }    
                         }
-                        return then(`variator-enter-node#${exp.id ?? exp}`, cont(0, [accFinit]))
+                        return then(`variator-enter-node#${exp.id ?? exp}`, cont(0, [accFinit], [], []))
                     }
 
                     return then("loop-start", loop)
@@ -2293,7 +2317,7 @@
 
             const shaout = await p()
 
-            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t\t ${globalCtx.ticks ?? 0} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries`
+            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t\t ${globalCtx.ticks ?? 0} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries\n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seenRel ? '' + globalCtx.seenRel.size + ' relations discovered': ''}`
                 
             try {
 
@@ -2321,9 +2345,9 @@
                 shaout(greet, "pink")
 
                 progress("starting...", "cyan")
-                shaout(`${greet} preparing query for the solver... ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
+                shaout(`${greet} preparing query for the solver... ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
                 const expcount = setInterval(async () => {
-                    shaout(`${greet} ${globalCtx.solverStarted ? 'running solver...' : 'preparing query for the solver....'} ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
+                    shaout(`${greet} ${globalCtx.solverStarted ? 'running solver...' : 'preparing query for the solver....'} ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}${globalCtx.seenRel ? ', ' + globalCtx.seenRel.size + ' relations discovered': ''}`, "pink")
                 }, 10)
                 
                 const ast = ({
