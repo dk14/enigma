@@ -979,7 +979,11 @@
             const finish = (exp, r, pos, neg, snapPos, snapNeg, k, label) => {
                 //if ((exp.id ?? exp) === 38 && r === undefined) throw `break #38: pos=${snapPos} neg=${snapNeg} exp=${show(exp)} label=${label}`
                 if (!snapPos) throw "forgot snapPos"
-                if (!r) { memoize(exp, snapPos, snapNeg, k, undefined); return undefined}
+                if (!r) { 
+                    memoize(exp, snapPos, snapNeg, k, undefined); 
+                    globalCtx.unSat.set(exp.id, (globalCtx.unSat.get(exp.id) ?? 0) + 1)
+                    
+                    return undefined}
                 const res = {result: r, pos, neg, count: show(r)}
                 memoize(exp, snapPos, snapNeg, k, res)
                 return res
@@ -1028,6 +1032,7 @@
                 if (!globalCtx.cutoffs) globalCtx.cutoffs = 0
                 if (!globalCtx.seen) globalCtx.seen = new Set()
                 if (!globalCtx.seenRel) globalCtx.seenRel = new Set()
+                if (!globalCtx.unSat) globalCtx.unSat = new Map()
                 globalCtx.seen.add(exp.id ?? exp)
                 
                 await progressTicks(posPrefix, negPrefix, k, nesting)
@@ -1102,7 +1107,9 @@
                         if (isVal(x)) {addPos(posPrefix, x)} else if (isNotVal(x)) addNeg(negPrefix, x)
                     }
                     
-                    const toSolve = data.filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x)
+                    const toSolve = data.filter(x => !isSomeVal(x)).map(x => x.op === 'and' ? syntheticOr(x) : x).sort((a, b) => {
+                        return (globalCtx.unSat.get(b.id) ?? 0) - (globalCtx.unSat.get(a.id) ?? 0)
+                    })
                     
                     if (!globalCtx.disabelGenVal) {
                         const tempPos = [...posPrefix], tempNeg = [...negPrefix]
@@ -1300,6 +1307,8 @@
             if (globalCtx.trace) {
                 console.log("  Memo:")
                 console.log(globalCtx.memo)
+                console.log("  Stats:")
+                console.log(globalCtx.unSat)
                 console.log("  Trace:")
                 console.log(trace)
                 console.log("  Result:")
@@ -2386,6 +2395,8 @@
                 if (cfg.stepOver2) globalCtx.stepOver2 = true
 
                 for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
+
+                globalCtx.trace = true
                 
                 
                 await new Promise(r => setTimeout(r, 0))
@@ -2396,7 +2407,7 @@
                     globalCtx.solverStarted = true
                     
                     shaout(`${greet} running solver...`, "pink")
-                    const res = await solve(exp)
+                    const res = await solve(compactify(exp))
                     if (cfg.logRes) console.log(res)
                     if (cfg.logMemo) console.log(ctx3.memo)
 
@@ -2407,7 +2418,7 @@
                         shaout(`${greet} verifying UNSAT... `, "pink")
                         await new Promise(r => setTimeout(r, 10))
 
-                        const limit = 2^bits - 1
+                        const limit = 2^bits
                         for (let num = 0; num<=limit; num++) {
                             await new Promise(r => setTimeout(r, 10))
                             shaout(`${greet} verifying UNSAT...${num}/${limit} `, "pink")
