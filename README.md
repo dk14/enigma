@@ -1,10 +1,14 @@
-This repo contains Enigma webapp demonstrating enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#sat-solver-for-enigma).
+> Note: I know how unbelievable it all sounds, but demos here are real - feel free to audit if you yourself actually need the tooling.
+
+This repo contains Enigma webapp demonstrating exhaustive enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#sat-solver-for-enigma). 
+
+Termination is ensured in the language by design - no timeouts.
 
 > The research is presented as HTML for demo purposes (it also acts as a notebook). HTML will be split into typescript files, and a documented library will be published, akin to how it was done with [mg-peers](https://mg-peers.doomsdayexplorer.online/docs/front). 
 
-Abstract machine has sum, diff and times (dynamically aka dependently bounded recursion) operations making it computationally complete 
+Abstract machine has `sum`, `diff` and `times` (dynamically aka dependently bounded recursion) operations making it computationally complete 
 
-> proven in chats - since trivial proof: abstract 'inc/dec/jmpnz'-machine without input has tower-bound on memory budget that depends only on length, this necessitates bound on runtime budget to reach mem, enigma can express 'inc/dec/jmpnz'-machine interpreter using that bound as a limit for steps.
+> proven in chats - since trivial proof: abstract 'inc/dec/jmpnz'-machine without input has tower-bound on memory budget that depends only on length of a program (every program that exists has finite length, theoretical tower-bound on memory arises from the fact that program of length N can only accomodate up to N loops, N loops can only go as far as computing tower - so if memory cell has this number or configuration repeated, one can be sure program is not terminating), this necessitates bound on runtime budget to reach mem, enigma can express 'inc/dec/jmpnz'-machine interpreter using that bound as a limit for steps.
 
 Static termination check: DAG means terminating program.
 
