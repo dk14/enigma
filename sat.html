@@ -328,7 +328,7 @@
         const collapse = (exp) => {
             if (globalCtx.interrupt) throw "interrupted!"
 
-            if (!globalCtx.enableConstants) return exp
+            if (globalCtx.disableConstants) return exp
             if (!exp.op) return exp
 
             if (exp.op === 'or') {
@@ -357,7 +357,7 @@
 
         const constants = (exp) => {
             if (globalCtx.interrupt) throw "interrupted!"
-            if (!globalCtx.enableConstants) return exp
+            if (globalCtx.disableConstants) return exp
             if (!exp.op || (exp.exp && !exp.exp().op)) return exp
 
             if (exp.op === 'not') {
@@ -387,6 +387,7 @@
         }
 
         const one = (templateVar = 1) => {
+            globalCtx.leafs.add(1)
             return or(templateVar, not(templateVar))
         }
 
@@ -405,8 +406,8 @@
             if (globalCtx.doNotAssumeZero && arr.some(x => x === undefined)) throw Error('undefined in array')
             arr = arr.filter(x => x !== undefined)
 
-            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
-            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
+            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), ...arr.filter(x => !x.op || x.op !== 'not').map(x => x.id ?? x)])
+            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), ...arr.filter(x => x.op && x.op === 'not').map(x => x.exp()).map(x => x.id ?? x)])
 
             const sorted = globalCtx.disableOrder ? arr : arr.sort((a, b) => order(b, a))
 
@@ -436,8 +437,8 @@
             if (globalCtx.doNotAssumeZero && arr.some(x => x === undefined)) throw Error('undefined in array')
             arr = arr.filter(x => x !== undefined)
 
-            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), arr.filter(x => x.op !== 'not')])
-            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), arr.filter(x => x.op === 'not')])
+            const pos = new Set([...arr.map(x => Array.from(x.pos ?? [])).flat(), ...arr.filter(x => !x.op || x.op !== 'not').map(x => x.id ?? x)])
+            const neg = new Set([...arr.map(x => Array.from(x.neg ?? [])).flat(), ...arr.filter(x => x.op && x.op === 'not').map(x => x.exp()).map(x => x.id ?? x)])
 
             const sorted = globalCtx.disableOrder ? arr : arr.sort((a, b) => order(a, b))
 
@@ -983,7 +984,9 @@
                     memoize(exp, snapPos, snapNeg, k, undefined); 
                     globalCtx.unSat.set(exp.id, (globalCtx.unSat.get(exp.id) ?? 0) + 1)
                     
-                    return undefined}
+                    return undefined
+                }
+                globalCtx.sat.set(exp.id, (globalCtx.sat.get(exp.id) ?? 0) + 1)
                 const res = {result: r, pos, neg, count: show(r)}
                 memoize(exp, snapPos, snapNeg, k, res)
                 return res
@@ -1033,6 +1036,7 @@
                 if (!globalCtx.seen) globalCtx.seen = new Set()
                 if (!globalCtx.seenRel) globalCtx.seenRel = new Set()
                 if (!globalCtx.unSat) globalCtx.unSat = new Map()
+                if (!globalCtx.sat) globalCtx.sat = new Map()
                 globalCtx.seen.add(exp.id ?? exp)
                 
                 await progressTicks(posPrefix, negPrefix, k, nesting)
@@ -1090,8 +1094,26 @@
             }
 
             const andOr = (caller) => async ({exp, posPrefix, negPrefix, k, nesting, snapPos, snapNeg}) => {
+
+                if (!exp.pos) throw "www"
                 const data = exp.data()
                 let count = 0
+                
+                const leaf = x => globalCtx.leafs.has(x)
+                const posSleafs = new Set(posPrefix.filter(leaf))
+                const negSleafs = new Set(negPrefix.filter(leaf))
+
+                const expPosLeafs = [...exp.pos].filter(leaf)
+                const expNegLeafs = [...exp.neg].filter(leaf)
+
+                const noNew = expPosLeafs.every(x => posSleafs.has(x)) && expNegLeafs.every(x => negSleafs.has(x))
+
+                const isTautaulogical = noNew && (new Set(expPosLeafs)).intersection((new Set(expNegLeafs))).size === 0
+                if (isTautaulogical) {
+                    throw `${show(exp)} pos=${[...posSleafs]} neg=${[...negSleafs]} epos=${expPosLeafs} eneg=${expNegLeafs} leafs=${[...globalCtx.leafs]}`
+                    globalCtx.cutoffs++
+                    //return yield(syntheticAndM(posPrefix), async () => ret())
+                }
 
                 if ((new Set(posPrefix).intersection(new Set(negPrefix))).size > 0){
                     throw `[${exp.id}] prefix poisoned: pos=${posPrefix} neg=${negPrefix}\n${show(exp)}`
@@ -1121,19 +1143,18 @@
                     
                     const positions = toSolve.map(_ => 1), limits = toSolve.map(exp => exp.data().length)
 
-                    const reordered = []
+                    const newOrder = (a,b) => {
+                        return (globalCtx.sat.get(b.id) ?? 0) - (globalCtx.sat.get(a.id) ?? 0)
+                    }
+
+                    const remap = toSolve.map((x) => {
+                        const data = [...x.data()]
+                        return data.map((y, i) => [y, i]).sort((a,b) => newOrder(a[0], b[0])).map((_, i) => i)
+                    })
 
                     const repositions = (index) => {
-                        const original = positions[index]
-                        const source = toSolve[index]
-                        if (!reordered[index]) {
-                            reordered[index] = [...source.data()].sort((a,b) => {
-                                return (globalCtx.unSat.get(a.id) ?? 0) - (globalCtx.unSat.get(b.id) ?? 0)
-                            })
-                        }
-                        const elem = source.data()[original - 1]
-                        if (elem === undefined) throw "issue "
-                        return reordered[index].findIndex(x => x.id === elem.id) + 1
+                        if (globalCtx.disableRepositions) return ((positions[index] - 1 + 5) % limits[index]) + 1
+                        return remap[index][positions[index] - 1] + 1
                         
                     }
 
@@ -1767,16 +1788,16 @@
             let h = cloneBits(H[7]);
 
             for (let t = 0; t < 64; t++) {
-            const T1 = addBits(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
-            const T2 = addBits(Sigma0(a), Maj(a, b, c));
-            h = cloneBits(g);
-            g = cloneBits(f);
-            f = cloneBits(e);
-            e = addBits(d, T1);
-            d = cloneBits(c);
-            c = cloneBits(b);
-            b = cloneBits(a);
-            a = addBits(T1, T2);
+                const T1 = addBits(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
+                const T2 = addBits(Sigma0(a), Maj(a, b, c));
+                h = cloneBits(g);
+                g = cloneBits(f);
+                f = cloneBits(e);
+                e = addBits(d, T1);
+                d = cloneBits(c);
+                c = cloneBits(b);
+                b = cloneBits(a);
+                a = addBits(T1, T2);
             }
 
             H[0] = addBits(H[0], a);
@@ -2326,7 +2347,7 @@
             stepOver: false,
             reportRate: 10000,
             memolimit: -1,
-            extraContext: {}
+            extraContext: {disableRepositions: true}
         }
 
         const inputLoop = (await input(cfgStart, async () => {progress("interrupting...", "red"); globalCtx.interrupt = true}))
@@ -2348,7 +2369,7 @@
 
                 console.log("Preparing AST...") 
 
-                const output = Array(8).fill(undefined)
+                const output = Array(cfg.shaBits).fill(undefined)
                 
 
                 for (i = 0; i < cfg.output.length; i++){
@@ -2381,7 +2402,7 @@
                     sha16: () => sha256DSL16(bits, ctx3, 1, rounds),
                     sha32: () => sha256DSL32(bits, ctx3, 1, rounds),
                     sha64: () => sha256DSL64(bits, ctx3, 1, rounds),
-                    sha128: () => sha256DSL64(bits, ctx3, 1, rounds),
+                    sha128: () => sha256DSL128(bits, ctx3, 1, rounds),
                     sha256: () => sha256DSL(bits, ctx3, 1, rounds)
                 })[toy]
 
