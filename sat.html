@@ -1301,7 +1301,7 @@
             let frames = 0
 
             const trace = []
-            const traceLimit = 3000
+            const traceLimit = globalCtx.traceLimit ?? 30
 
             while (!frame.finished) {
                 frames++
@@ -2412,7 +2412,7 @@
 
                 for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
 
-                globalCtx.trace = true
+                globalCtx.trace = false
                 
                 
                 await new Promise(r => setTimeout(r, 0))
