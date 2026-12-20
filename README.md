@@ -139,6 +139,9 @@ Experimental Proof-of-Poly:
 
 <img title="a title" alt="Alt text" src="./proof-of-poly.png">
 
+Bonus: with non-linear dynamic order, more input bits can be faster:
+<img title="a title" alt="Alt text" src="./nonlinear.png" height="300">
+
 Poly scale to amount of expressions in DAG. Amount of direct relations between expressions, to be precise (that is why cubic to expressions)
 > DAG to not be confused with tree - trees blow exponentially for sha256, DAG does not. Solver has stable ids, issued on construction, solver does not introduce new ids.
 > Redundant increase of bits (for given DAG) has no effect on solver's performance.
