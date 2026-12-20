@@ -1121,6 +1121,22 @@
                     
                     const positions = toSolve.map(_ => 1), limits = toSolve.map(exp => exp.data().length)
 
+                    const reordered = []
+
+                    const repositions = (index) => {
+                        const original = positions[index]
+                        const source = toSolve[index]
+                        if (!reordered[index]) {
+                            reordered[index] = [...source.data()].sort((a,b) => {
+                                return (globalCtx.unSat.get(a.id) ?? 0) - (globalCtx.unSat.get(b.id) ?? 0)
+                            })
+                        }
+                        const elem = source.data()[original - 1]
+                        if (elem === undefined) throw "issue "
+                        return reordered[index].findIndex(x => x.id === elem.id) + 1
+                        
+                    }
+
                     const incrementAtPosition = (pos) => { //------odometer
                         if (positions.length === 0) return false
                         let j = pos
@@ -1186,7 +1202,7 @@
                                     mergeInto(r.pos, newacc.pos)
                                     mergeInto(r.neg, newacc.neg)
 
-                                    if (!solutions[ii])solutions[ii] = 0
+                                    if (!solutions[ii]) solutions[ii] = 0
                                     solutions[ii]++
 
 
@@ -1223,7 +1239,7 @@
                                     exp: toSolve[ii], 
                                     posPrefix: [...acc.pos], 
                                     negPrefix: [...acc.neg], 
-                                    k: positions[ii], 
+                                    k: repositions(ii), 
                                     nesting: nesting + 1
                                 }, process)
                             } else {
