@@ -326,6 +326,7 @@
                     (a.maxwideness !== b.maxwideness) ? a.maxwideness - b.maxwideness : (a.xhash - b.xhash)))
 
         const collapse = (exp) => {
+            //return exp
             if (globalCtx.interrupt) throw "interrupted!"
 
             if (globalCtx.disableConstants) return exp
@@ -356,6 +357,7 @@
         
 
         const constants = (exp) => {
+            //return exp
             if (globalCtx.interrupt) throw "interrupted!"
             if (globalCtx.disableConstants) return exp
             if (!exp.op || (exp.exp && !exp.exp().op)) return exp
@@ -955,7 +957,10 @@
 
         const progressStats = async () => {
             if (globalCtx.interrupt) throw "interrupted!"
-            progress()(`steps = ${globalCtx.steps}, ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length}`, "cyan")
+            const bars1 = () => Math.floor(100 * globalCtx.steps / globalCtx.stepsN())
+            const bars2 = () => Math.floor(100 * globalCtx.ticks / globalCtx.ticksN())
+            const bar = !globalCtx.stepsN ? '' : globalCtx.stepsN() < globalCtx.ticksN() ? ( "[" + Array(bars1()).fill('#').join('') + Array(Math.max(100 - bars1(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + "]") : ( "[" + Array(bars2()).fill('#').join('') + Array(Math.max(100 - bars2(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + ']');
+            progress()(`steps = ${globalCtx.steps}, ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length} \n ${bar }`, "cyan")
             await new Promise(r => setTimeout(r, 0))
         }
 
@@ -1110,7 +1115,7 @@
 
                 const isTautaulogical = noNew && (new Set(expPosLeafs)).intersection((new Set(expNegLeafs))).size === 0
                 if (isTautaulogical) {
-                    throw `${show(exp)} pos=${[...posSleafs]} neg=${[...negSleafs]} epos=${expPosLeafs} eneg=${expNegLeafs} leafs=${[...globalCtx.leafs]}`
+                    //throw `${show(exp)} pos=${[...posSleafs]} neg=${[...negSleafs]} epos=${expPosLeafs} eneg=${expNegLeafs} leafs=${[...globalCtx.leafs]}`
                     globalCtx.cutoffs++
                     //return yield(syntheticAndM(posPrefix), async () => ret())
                 }
@@ -1154,8 +1159,7 @@
 
                     const repositions = (index) => {
                         if (globalCtx.disableRepositions) return ((positions[index] - 1 + 5) % limits[index]) + 1
-                        return remap[index][positions[index] - 1] + 1
-                        
+                        return remap[index][positions[index] - 1] + 1 
                     }
 
                     const incrementAtPosition = (pos) => { //------odometer
@@ -1165,6 +1169,8 @@
                         for (let j = pos + 1; j < positions.length; j++) positions[j] = 1
                         return false
                     }
+
+                    //todo: query every OR separately first - to probe for all-unsat
 
                     const loop = async () => { //-----odometer's loop
                     
@@ -1340,6 +1346,8 @@
                 }
                 
             }
+
+            globalCtx.finish = true
 
             if (globalCtx.trace) {
                 console.log("  Memo:")
@@ -1630,7 +1638,7 @@
                 if (!globalCtx.showMemo) globalCtx.showMemo = new Map()
                 if (globalCtx.showMemo.has(exp)) return globalCtx.showMemo.get(exp)
                 const res = handle()
-                globalCtx.showMemo.set(exp, res)
+                if (globalCtx.showMemo.size < (globalCtx.showMemoLimit ?? 300000)) globalCtx.showMemo.set(exp, res)
                 return res
             }
             
@@ -2343,8 +2351,8 @@
             rounds: 2,
             inputBits: 2,
             shaBits: 8,
+            input: 'xx',
             output: 'xxx0xxxx',
-            stepOver: false,
             reportRate: 10000,
             memolimit: -1,
             extraContext: {disableRepositions: true}
@@ -2363,7 +2371,11 @@
 
             const shaout = await p()
 
-            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0} steps\t\t\t\t ${globalCtx.ticks ?? 0} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries\n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seenRel ? '' + globalCtx.seenRel.size + ' relations discovered': ''}`
+            globalCtx.stepsN = () => globalCtx.counter * (3 ** cfg.inputBits)
+            globalCtx.ticksN = () => globalCtx.counter ** 3
+
+
+            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0}/~${globalCtx.stepsN()} steps\t\t\t ${globalCtx.ticks ?? 0}/~${globalCtx.ticksN()} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries\n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seenRel ? '' + globalCtx.seenRel.size + ' relations discovered': ''}`
                 
             try {
 
@@ -2381,13 +2393,27 @@
                     }
                 }
 
+                const input = Array(cfg.inputBits).fill(undefined)
+
+                if (cfg.input) {
+                    for (i = 0; i < cfg.input.length; i++){
+                        if (cfg.input[i] === '0') {
+                            input[i] = false 
+                        }
+                        if (cfg.input[i] === '1') {
+                            input[i] = true 
+                        }
+                    }
+                }
+
+                
                 
                 const rounds = cfg.rounds // 5 rounds and 4 bits works well
                 const bits = cfg.inputBits
 
                 const toy = `sha${cfg.shaBits}`
 
-                const greet = `${toy} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
+                const greet = `${toy} solve: ${rounds} rounds, ${bits} bits, output = ${output.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}, input = ${input.map(x => x === undefined ? 'x' : (x ? '1' : '0')).join("")}\n`
                 shaout(greet, "pink")
 
                 progress("starting...", "cyan")
@@ -2420,7 +2446,20 @@
                         allquery.push(not(hash.hash[i]))
                     }
                 })
-                const query = and(...allquery)
+
+                const inQuery = []
+
+                input.forEach((x, i) => {
+                    if (i >= (cfg.inputBits)) return;
+                    if (x === true) {
+                        inQuery.push(hash.messageVars[i])
+                    } else if (x === false) {
+                        inQuery.push(not(hash.messageVars[i]))
+                    }
+
+                })
+
+                const query = and(...allquery, ...inQuery)
                 const exp = denot(query)
                 
                 globalCtx.disabelGenVal = cfg.disabelGenVal ?? false
@@ -2434,7 +2473,6 @@
                 for (const [k,v] of Object.entries(cfg.extraContext)) globalCtx[k] = v
 
                 globalCtx.trace = false
-                
                 
                 await new Promise(r => setTimeout(r, 0))
 
@@ -2455,8 +2493,8 @@
                         shaout(`${greet} verifying UNSAT... `, "pink")
                         await new Promise(r => setTimeout(r, 10))
 
-                        const limit = 2^bits
-                        for (let num = 0; num<=limit; num++) {
+                        const limit = 2**bits
+                        for (let num = 0; num<limit; num++) {
                             await new Promise(r => setTimeout(r, 10))
                             shaout(`${greet} verifying UNSAT...${num}/${limit} `, "pink")
                             if (globalCtx.interrupt) throw "interrupted!"
@@ -2467,7 +2505,7 @@
                             }
                         }
 
-                        if (!found) shaout(`${greet} UNSAT!                             ${stats()}`, "yellow")
+                        if (!found) shaout(`${greet} UNSAT!             ${stats()}`, "yellow")
 
                     } else {  
                         const ev = evaluate(exp, numberToInput(solutionToNum(res)));
@@ -2476,7 +2514,7 @@
 
                 } catch (e) {
                     console.error(e)
-                    shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After:                  ${stats()}` : e.message ?? e}`, "red")
+                    shaout(`${greet} ${(e === 'interrupted!') ? `Interrupted! After: ${stats()}` : e.message ?? e}`, "red")
                     progress("interrupted!", "red")
                     console.log(globalCtx.memo)
                 } finally {
