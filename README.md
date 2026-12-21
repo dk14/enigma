@@ -1,4 +1,4 @@
-> Note: I know how unbelievable it all sounds, but demos here are real - feel free to audit if you yourself actually need the tooling.
+> Note: I know how unbelievable it all sounds, but demos here are real - feel free to audit if you yourself actually need the tooling. And, dear reader, please pay attention, eg complexity is estimated from benchmarks by looking how fast steps/ticks grow when input or input parameter grows. I might not have time to type every detail, since I am less interested in explaining than you understanding.
 
 This repo contains Enigma webapp demonstrating exhaustive enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#sat-solver-for-enigma). 
 
