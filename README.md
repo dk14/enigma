@@ -1,6 +1,6 @@
 > Note: I know how unbelievable it all sounds, but demos here are real - feel free to audit if you yourself actually need the tooling. And, dear reader, please pay attention, eg complexity is estimated from benchmarks by looking how fast steps/ticks grow when input or some parameter grows, you have to spend time to understand the meaning of the benchmarks (what grows how, how it is different from eg brute-forcing etc). I might not have time to type every detail, since I am less interested in explaining than you understanding.
 
-This repo contains Enigma webapp demonstrating exhaustive enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#sat-solver-for-enigma). 
+This repo contains Enigma webapp demonstrating exhaustive enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#firestarter-sat-solver-for-enigma). 
 
 Termination is ensured in the language by design - no timeouts.
 
@@ -99,7 +99,7 @@ If we consider physical limitations on human thinking and computation together w
 >> It is WIP and we encourage to take current results as inspiration for future work. White-hat aspect of Doomsday Explorer Protocol additionally gives ethical assurances for experienced security researchers, since the protocol is compatible with Enigma - Enigma is NOT a doomsday device, ignorance is. Even in current PoC state, Enigma can output quite big numbers - so it is ready to integrate to the protocol if/when the project receives proper competent public attention and lifts off.
 >>
 ----
-# SAT-solver for Enigma 
+# Firestarter: SAT-solver for Enigma 
 
 (PoC)
 
