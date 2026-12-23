@@ -2538,7 +2538,7 @@
                 }
             } catch (e) {
                 console.error(e)
-                progress("interrupted!", "red")56
+                progress("interrupted!", "red")
                 shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
                 console.log(globalCtx.memo)
             } finally {
