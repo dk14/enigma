@@ -978,7 +978,7 @@
         
 
         //stack and async-generators-free version of solveG.
-        //todo: debug
+        //todo: tautaulogy cutoff, unsat-OR cutoff, convert to WebGPU
         const solveF = async (exp) => {
 
             //------ Helpers
@@ -1951,7 +1951,13 @@
 
                 for (let t = 0; t < 16; t++) W.push(chunk.slice(t * 32, t * 32 + 32));
 
-                for (let t = 16; t < 64; t++) W.push(addManyArrays(sigma1(W[t - 2], tv), W[t - 7], sigma0(W[t - 15], tv), W[t - 16]));
+
+                for (let t = 16; t < rounds; t++) {
+                    const sig1 = sigma1(W[t - 2], tv);
+                    const sig0 = sigma0(W[t - 15], tv);
+                    await tock()
+                    W.push(addManyArrays(sig1, W[t - 7], sig0, W[t - 16]));
+                }
                 await tock()
 
                 let a = H[0], b = H[1], c2 = H[2], d = H[3];
@@ -1966,13 +1972,21 @@
                     h = g; g = f; f = e; e = addArrays(d, T1, tv); d = c2; c2 = b; b = a; a = addArrays(T1, T2, tv);
                 }
 
+
                 H[0] = addArrays(H[0], a, tv);
+                await tock()
                 H[1] = addArrays(H[1], b, tv);
+                await tock()
                 H[2] = addArrays(H[2], c2, tv);
+                await tock()
                 H[3] = addArrays(H[3], d, tv);
+                await tock()
                 H[4] = addArrays(H[4], e, tv);
+                await tock()
                 H[5] = addArrays(H[5], f, tv);
+                await tock()
                 H[6] = addArrays(H[6], g, tv);
+                await tock()
                 H[7] = addArrays(H[7], h, tv);
 
             }
@@ -2371,7 +2385,9 @@
 
             const shaout = await p()
 
-            globalCtx.stepsN = () => globalCtx.counter * (3 ** cfg.inputBits)
+            const realInputBits = () => cfg.inputBits - cfg.input.split('').filter(x => x === '0' || x === '1').length
+
+            globalCtx.stepsN = () => globalCtx.counter * (3 ** realInputBits())
             globalCtx.ticksN = () => globalCtx.counter ** 3
 
 
@@ -2522,6 +2538,7 @@
                 }
             } catch (e) {
                 console.error(e)
+                progress("interrupted!", "red")56
                 shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
                 console.log(globalCtx.memo)
             } finally {
