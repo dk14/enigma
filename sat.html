@@ -959,13 +959,18 @@
             if (globalCtx.interrupt) throw "interrupted!"
             const bars1 = () => Math.floor(100 * globalCtx.steps / globalCtx.stepsN())
             const bars2 = () => Math.floor(100 * globalCtx.ticks / globalCtx.ticksN())
-            const bar = !globalCtx.stepsN ? '' : globalCtx.stepsN() < globalCtx.ticksN() ? ( "[" + Array(bars1()).fill('#').join('') + Array(Math.max(100 - bars1(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + "]") : ( "[" + Array(bars2()).fill('#').join('') + Array(Math.max(100 - bars2(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + ']');
-            progress()(`steps = ${globalCtx.steps}, ticks = ${globalCtx.ticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length} \n ${bar }`, "cyan")
+            const bars3 = () => Math.floor(100 * globalCtx.seen.size / globalCtx.counter)
+
+            const ticks1 = () => "[" + Array(bars1()).fill('#').join('') + Array(Math.max(100 - bars1(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + "]"
+            const ticks2 = () => "[" + Array(bars2()).fill('#').join('') + Array(Math.max(100 - bars2(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + ']'
+            const ticks3 = () => "[" + Array(bars3()).fill('#').join('') + Array(Math.max(100 - bars3(), 0)).fill(globalCtx.finish ? '=' : ' ').join('') + ']'
+            const bar = !globalCtx.stepsN ? '' : globalCtx.stepsN() < globalCtx.ticksN() ? (globalCtx.steps <= globalCtx.stepsN ? ticks1() : globalCtx.seen ? ticks3(): ticks2() ) : ticks2()
+            progress()(`steps = ${globalCtx.steps}, ticks = ${globalCtx.ticks}, frames = ${globalCtx.mticks}, hits = ${globalCtx.hits}, cutoffs = ${globalCtx.cutoffs}, memoized = ${Object.keys(globalCtx.memo ?? {}).length} \n ${bar }`, "cyan")
             await new Promise(r => setTimeout(r, 0))
         }
 
         const progressTicks = async (posPrefix, negPrefix, k, nesting, extra) => {
-            if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0 || globalCtx.counter % (globalCtx.reportRate ?? 10000) === 0) {
+            if (globalCtx.ticks % (globalCtx.reportRate ?? 10000) === 0 || (globalCtx.mticks ?? 7) % (globalCtx.reportRate ?? 10000) === 0) {
                 await progressStats()
             }
 
@@ -1104,27 +1109,33 @@
                 const data = exp.data()
                 let count = 0
                 
-                const leaf = x => globalCtx.leafs.has(x)
-                const posSleafs = new Set(posPrefix.filter(leaf))
-                const negSleafs = new Set(negPrefix.filter(leaf))
-
-                const expPosLeafs = [...exp.pos].filter(leaf)
-                const expNegLeafs = [...exp.neg].filter(leaf)
-
-                const noNew = expPosLeafs.every(x => posSleafs.has(x)) && expNegLeafs.every(x => negSleafs.has(x))
-
-                const isTautaulogical = noNew && (new Set(expPosLeafs)).intersection((new Set(expNegLeafs))).size === 0
-                if (isTautaulogical) {
-                    //throw `${show(exp)} pos=${[...posSleafs]} neg=${[...negSleafs]} epos=${expPosLeafs} eneg=${expNegLeafs} leafs=${[...globalCtx.leafs]}`
-                    globalCtx.cutoffs++
-                    //return yield(syntheticAndM(posPrefix), async () => ret())
-                }
 
                 if ((new Set(posPrefix).intersection(new Set(negPrefix))).size > 0){
                     throw `[${exp.id}] prefix poisoned: pos=${posPrefix} neg=${negPrefix}\n${show(exp)}`
                 }
 
                 if (exp.op === 'and') {
+                    const leaf = x => globalCtx.leafs.has(x)
+                    const posSleafs = new Set(posPrefix.filter(leaf))
+                    const negSleafs = new Set(negPrefix.filter(leaf))
+
+                    const expPosLeafs = [...exp.pos].filter(leaf)
+                    const expNegLeafs = [...exp.neg].filter(leaf)
+
+                    const noNew = expPosLeafs.every(x => posSleafs.has(x)) && expNegLeafs.every(x => negSleafs.has(x))
+
+                    const isTautaulogical = noNew && (new Set(expPosLeafs)).intersection((new Set(expNegLeafs))).size === 0
+                    
+                    if (isTautaulogical && posSleafs.size > 0) {
+                        //throw `${show(exp)} pos=${[...posSleafs]} neg=${[...negSleafs]} epos=${expPosLeafs} eneg=${expNegLeafs} leafs=${[...globalCtx.leafs]}`
+                        globalCtx.cutoffs++
+                        const resexp = syntheticAndM([[...posSleafs][0]])
+
+                        const res = finish(exp, resexp, [...posPrefix], [...negPrefix], snapPos, snapNeg, k)
+                        return yield(res, async () => ret())
+                    }
+
+
                     const extra = data.filter(x => isSomeVal(x))
                     for (let x of extra) {
                         if (contradicts(x, posPrefix, negPrefix)) { 
@@ -1296,6 +1307,7 @@
 
                         const process = async ({out})  => {
                             if (out) {
+                                
                                 globalCtx.ticks++
                                 count++
                                 const [s, cont] = out
@@ -1326,12 +1338,14 @@
 
             const frameLimit = 1000000000
             let frames = 0
+            if (!globalCtx.mticks) globalCtx.mticks = 0
 
             const trace = []
             const traceLimit = globalCtx.traceLimit ?? 30
 
             while (!frame.finished) {
                 frames++
+                globalCtx.mticks++
                 if (trace.length > traceLimit) trace.shift()
                 if (globalCtx.trace) trace.push(frame)
 
@@ -2377,6 +2391,7 @@
         const progress = await p();
         
         inputLoop(async (cfg) => {
+            const startTime = Date.now()
             const ctx3 = await acquireCtx()
 
             ctx3.progress = progress
@@ -2390,8 +2405,12 @@
             globalCtx.stepsN = () => globalCtx.counter * (3 ** realInputBits())
             globalCtx.ticksN = () => globalCtx.counter ** 3
 
+            const elapsed = () => Math.floor(((globalCtx.endTime ?? Date.now()) - startTime) / 1000)
 
-            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0}/~${globalCtx.stepsN()} steps\t\t\t ${globalCtx.ticks ?? 0}/~${globalCtx.ticksN()} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries\n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seenRel ? '' + globalCtx.seenRel.size + ' relations discovered': ''}`
+            const elapsedFormat = () => `${Math.floor(elapsed() / 3600)} hours, ${Math.floor(elapsed() / 60) % 60} minutes, ${elapsed() % 60} seconds`
+            
+
+            const stats = (pad = 20) => `\t\t\t${globalCtx.steps ?? 0}/~${globalCtx.stepsN()} steps\t\t\t ${globalCtx.ticks ?? 0}/~${globalCtx.ticksN()} ticks \n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions\t\t\t ${Object.keys(globalCtx.memo ?? {}).length} cache entries\n${Array(pad).fill(' ').join('')}\t\t\t${globalCtx.seenRel ? '' + globalCtx.seenRel.size + ' relations discovered': ''}\t\t ${elapsedFormat()}`
                 
             try {
 
@@ -2435,7 +2454,7 @@
                 progress("starting...", "cyan")
                 shaout(`${greet} preparing query for the solver... ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.seen ? '' + globalCtx.seen.size + '/': ''}${globalCtx.counter} expressions discovered` : '') : ''}`, "pink")
                 const expcount = setInterval(async () => {
-                    shaout(`${greet} ${globalCtx.solverStarted ? 'running solver...' : 'preparing query for the solver....'} ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}${globalCtx.seenRel ? ', ' + globalCtx.seenRel.size + ' relations discovered': ''}`, "pink")
+                    shaout(`${greet} ${globalCtx.solverStarted ? 'running solver...' : 'preparing query for the solver....'} ${globalCtx.counter ? (globalCtx.counter > 0 ? `${globalCtx.counter} expressions discovered` : '') : ''}${globalCtx.seenRel ? ', ' + globalCtx.seenRel.size + ' relations discovered': ''}, ${Math.floor(((globalCtx.endTime ?? Date.now()) - startTime) / 1000)} seconds`, "pink")
                 }, 10)
                 
                 const ast = ({
@@ -2502,6 +2521,8 @@
                     if (cfg.logRes) console.log(res)
                     if (cfg.logMemo) console.log(ctx3.memo)
 
+                    cfg.endTime = Date.now()
+
                     if (res === undefined) {
                         console.log("UNSAT!")
                         let found = false
@@ -2534,6 +2555,7 @@
                     progress("interrupted!", "red")
                     console.log(globalCtx.memo)
                 } finally {
+                    try {await releaseCtx(ctx3) } catch {}
                     clearInterval(expcount)
                 }
             } catch (e) {
@@ -2542,7 +2564,7 @@
                 shaout(`${JSON.stringify(cfg)}\n  ${e.message ?? e}                         ${stats()} \n ${e}`, "red")
                 console.log(globalCtx.memo)
             } finally {
-                await releaseCtx(ctx3)
+                try {await releaseCtx(ctx3) } catch {}
             }
 
         })
