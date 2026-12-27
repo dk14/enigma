@@ -32,7 +32,9 @@ General applications:
 - Enigma is algorithm that can generate truly novel algorithms, unlike conventional AI. It can create something completely unpredictable.
 - Can be used to find procedural generators for novel virtual worlds, approximations of real-world, eg in gaming.
 
-
+Limitations:
+- True semantics of programs are not comprehensible to machines, since machines are limited mechanically. Novel does not mean useful. One has to query Enigma manually and comprehend its IO, to make use of the programs it finds.
+- Same as with anything computing predictably: computer is a toy. It meant to play game with user. Reality is in IO, not in predictable algorithms. Confusing one with another is a deadly mistake.
 --------
 Security applications:
 - this, in theory, is attack on one-time pad. **Shannon's fundamental assumption of uniformity is rejected**:
