@@ -180,3 +180,5 @@ Eg LISA BLACKPINK could start rapping about solvers satisfiability and btc-minin
 > monoculture agriculture counter-culture; Imma vulture.
 
 > lazy mine, it all mine, verify satisfy”
+
+<sup>For those who still reading. "Firestarter" code-name is from electronic music too, just the other kind.</sup>
