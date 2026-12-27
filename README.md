@@ -1,4 +1,6 @@
 > Note: demos here are real, it is not AI, real humans writing it, AI cannot - it only convinces you it can code and hack if you naive sci-fi follower - then throws ode written 100 tiimes at you and tells you it does what you want - when it does not do what you need. Feel free to audit his repo, if you yourself actually need the tooling. And, dear reader, please pay attention, eg complexity is estimated from benchmarks by looking how fast steps/ticks grow when input or some parameter grows, you have to spend time to understand the meaning of the benchmarks (what grows how, how it is different from eg brute-forcing etc). I might not have time to type every detail, since I am less interested in explaining than you understanding.
+> 
+> AI only made "coding revolution" in media and "bro-space", not IRL
 
 This repo contains Enigma webapp demonstrating exhaustive enumeration of all possible terminating programs ([`index.html`](https://enigma.doomsdayexplorer.online/) 'full code as html-notebook' file) and [SAT-solver to boost the search](#firestarter-sat-solver-for-enigma). 
 
