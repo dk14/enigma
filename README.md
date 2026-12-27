@@ -35,6 +35,11 @@ General applications:
 Limitations:
 - True semantics of programs are not comprehensible to machines, since machines are limited mechanically. Novel does not mean useful. One has to query Enigma manually and comprehend its IO, to make use of the programs it finds.
 - Same as with anything computing predictably: computer is a toy. It meant to play game with user. Reality is in IO, not in predictable algorithms. Confusing one with another is a deadly mistake.
+
+> Q: Is Enigma General Artificial Intelligence?
+>
+> A: A type of it, the one that can invent. It is strongest possible type - since autonomous intelligence is impossible for computers, due to mechanical limitations. Silicon and metal is not life on this planet. There are environments where it can be life (eg metals become self-healing in high-gravity and/or high temperature, eg in outer space), but practically - nothing like that is possible on Earth or anywhere humans can reach. And intelligence in such environments would arise naturally, not artificially.
+
 --------
 Security applications:
 - this, in theory, is attack on one-time pad. **Shannon's fundamental assumption of uniformity is rejected**:
