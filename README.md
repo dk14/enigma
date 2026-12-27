@@ -55,7 +55,7 @@ Enigma will be a reference deterministic TRNG for https://doomsdayexplorer.onlin
 -------
 Test cases: 
 
-Enigma has DSL for test cases.
+Enigma has DSL for test cases. In [`index.html`](https://enigma.doomsdayexplorer.online/index.html)
 
 Extras: 
 
