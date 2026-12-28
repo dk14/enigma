@@ -168,6 +168,7 @@
 
             
             btn.style.boxSizing = 'border-box'
+            btn.style.cursor = "pointer"
             btn.style.width = "100 px"
 
             div.appendChild(btn)
@@ -187,6 +188,7 @@
             btn2.style.textAlign = 'center' 
             btn2.style.boxSizing = 'border-box'
             btn2.style.width = "100 px"
+            btn2.style.cursor = "pointer"
 
             div.appendChild(btn2)
 
@@ -262,7 +264,9 @@
                         parsed = JSON.parse(text.value)
                         const cancel = setInterval(oninput, 100)
                         if (interrupt) btn2.style.display = 'block'
+                        document.body.style.cursor = 'progress'
                         await handler(parsed)
+                        document.body.style.cursor = 'auto'
                         if (interrupt) btn2.style.display = 'none'
                         clearInterval(cancel)
 
@@ -2550,7 +2554,7 @@
         inputLoop(async (cfg) => {
             report("Checking mnemonic....")
 
-            await new Promise(c => setInterval(c, 1000))
+            await new Promise(c => setInterval(c, 5000))
 
             const partialReveal = cfg.mnemonic.value.split(" ")
 
