@@ -2581,6 +2581,8 @@
 
             const formatPartialGuess = groupN(6, guess.slice(0, guess.length / 2)).map(gr => gr.join(" ")).join("<br/>")
 
+        
+
             report(`${cfg.bountyAddress.value.length > 0 ? `<pre style='color: cyan'>Bounty check: 
 
     Bounty submitted to the network. 
@@ -2596,8 +2598,7 @@
 
 <span style="color: cyan">${formatPartialGuess}...</span>(sample)
 
-    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...<br/>      Please do not close this window...'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='${formatGuess}'}, 10000);"> | Reveal more for 1000 satoshi | </a>
-    <div style="color: cyan" id='fullMnemonic'></div></pre>`)
+    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...<br/>      Please do not close this window...<br/>'; document.getElementById('image').style.display = 'block'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='${formatGuess}'}, 10000);"> | Reveal more for 1000 satoshi | </a><div style="color: cyan" id='fullMnemonic'></div></pre><div style="display: none" id="image">       <img width="100px" style="align: center" src="https://crypto.doomsdayexplorer.online/chats/btc-audit/docs/donations.png"></img></div>`)
 
         })
 
