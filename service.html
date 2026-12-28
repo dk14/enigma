@@ -145,7 +145,7 @@
             btn.textContent = btntext
             
             btn.style.display = 'block'
-            btn.style.width = '30%'
+            btn.style.width = '300px'
             btn.style.backgroundColor = 'black'
             btn.style.color = 'Gold'
             btn.style.border = `2px solid Gold`
@@ -165,7 +165,7 @@
             btn2.textContent = btn2text
             
             btn2.style.display = 'none'
-            btn2.style.width = '30%'
+            btn2.style.width = '300px'
             btn2.style.backgroundColor = 'black'
             btn2.style.color = "red"
             btn2.style.border = `2px solid red`
@@ -195,7 +195,7 @@
                     inputEl.value = inputField.value
 
                     inputEl.style.backgroundColor = 'black'
-                    inputEl.style.width = '30%'
+                    inputEl.style.width = '300px'
                     inputEl.style.color = 'cyan'
                     inputEl.style.border = `2px solid cyan`
                     inputEl.style.outline = 'none'
@@ -2514,7 +2514,7 @@
             mnemonic: {desc: "Partial mnemonic (optional)", value: "cat cat cat"},
             bountyAddress: {desc: "Bounty wallet address (optional)", value: ""},
             localAudit: {desc: "Allow local audit (uses CPU/GPU in browser)", value: "yes"},
-            directInversion: {desc: "Allow direct address invertion (with SAT-solver, uses CPU/GPU)", value: "yes"}
+            directInversion: {desc: "Allow direct address invertion <br/>(with SAT-solver, uses CPU/GPU)", value: "yes"}
         }
 
         const greeting = await p()
@@ -2532,22 +2532,38 @@
 
             const partialReveal = cfg.mnemonic.value.split(" ")
 
-            const guess = [...partialReveal, 'dog', 'dog', 'dog', 'dog']
+            const guess = [...partialReveal, 'dog', 'dog', 'dog', 'dog', 'dog', 'dog', 'dog']
+
+            function groupN(n, arr) {
+                const res = [];
+                let limit = 0;
+                while (limit <= arr.length) {
+                    res.push(arr.slice(limit, n + limit));
+                    limit += n
+                }
+                return res
+            }
+
+            const formatGuess = groupN(6, guess).map(gr => gr.join(" ")).join("<br/>")
+
+            const formatPartialGuess = groupN(6, guess.slice(0, guess.length / 2)).map(gr => gr.join(" ")).join("<br/>")
 
             report(`${cfg.bountyAddress.value.length > 0 ? `<pre style='color: cyan'>Bounty check: 
 
-    Bounty submitted to the network. ID: ${Date.now()}. 
+    Bounty submitted to the network. 
+    ID: ${Date.now()}. 
 
     <a style="color: white" target="_blank" href="https://www.blockchain.com/explorer/addresses/btc/${cfg.bountyAddress.value}"> Check Bounty </a>
-            <hr style="color: brown; margin-inline-start: 0; width: 30%"/></pre>` : ''}
-<pre style='color: yellow'>FastCheck: 
+            <hr style="color: cyan; margin-inline-start: 0; width: 300px"/><hr style="color: yellow; margin-inline-start: 0; width: 300px"/></pre>` : ''}<pre style='color: yellow'>FastCheck: 
 
-    Entropy miner: Enigma (bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg)
+    Entropy miner: Enigma 
+    Miner ID: bc1qekvmkczg...fdf9lg
             
-    Best guess mnemonic found: ${guess.slice(0, guess.length / 2).join(" ")} (sample)
+    Best guess mnemonic found: 
+      <span style="color: cyan">${formatPartialGuess}...</span>(sample)
 
-    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...Please do not close this window...'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='       Thank you for payment. Full mnemonic guess revealed:<br/><br/>      ${guess.join(" ")}'}, 10000);"> | Reveal more for 12 satoshi | </a>
-    <div id='fullMnemonic'></div>          
+    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...<br/>      Please do not close this window...'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='      Thank you for payment.<br>      Full mnemonic guess revealed:<br/><br/>${formatGuess}'}, 10000);"> | Reveal more for 12 satoshi | </a>
+    <div style="color: cyan" id='fullMnemonic'></div>          
     </pre>`)
 
         })
