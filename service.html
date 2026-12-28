@@ -7,6 +7,14 @@
 
         enableWebWorker = true
 
+        if (isWorker()) {
+            self.render = false
+        } else {
+            window.render = false
+        }
+        
+       
+
         const root = isWorker() ? self : window
 
         if (enableWebWorker) {
@@ -106,6 +114,10 @@
                 }
             } 
 
+            const form = document.createElement('div')
+
+            document.body.appendChild(form)
+
             const text = document.createElement('textarea')
             text.value = JSON.stringify(defaultv, null, 2)
             text.rows = rows
@@ -165,6 +177,41 @@
                 
             
                 let parsed = defaultv
+
+                const documented = Object.entries(defaultv).filter(x => x[1].desc !== undefined)
+
+                for (const [inputKey, inputField] of documented) {
+
+                    const inputLabel = document.createElement('label')
+                    inputLabel.innerHTML = inputField.desc
+                    inputLabel.style.color = color
+                    inputLabel["for"] = inputKey
+
+                    const inputEl = document.createElement('input')
+                    inputEl.id = inputKey
+                    inputEl.value = inputField.value
+
+                    inputEl.style.backgroundColor = 'black'
+                    inputEl.style.width = '90%'
+                    inputEl.style.color = color
+                    inputEl.style.border = `2px solid ${color}`
+                    inputEl.style.outline = 'none'
+                    inputEl.style.overflow = 'hidden'
+                    inputEl.style.resize = 'none'
+                    inputEl.style.display = 'block'
+                    inputEl.style.boxSizing = 'border-box'
+
+                    setInterval(() => {
+                        parsed[inputKey].value = inputEl.value
+                        text.value = JSON.stringify(parsed, null, 2)
+                    }, 1000)
+
+                    form.appendChild(document.createElement('br'))
+                    form.appendChild(inputLabel)
+                    form.appendChild(document.createElement('br'))
+                    form.appendChild(inputEl)
+                    form.appendChild(document.createElement('br'))
+                }
 
                 text.addEventListener('keydown', async (e) => {
                     text.style.color = "grey"
@@ -1381,32 +1428,6 @@
         }
     </script>
  
- 
-    <script id="SHA-tests">
-    
-    if (!isWorker() && window.enableWebWorker) throw "worker mode";
-
-    const start = async () => {
-        //------------------------ UI loop--------------------------------
-
-        const cfgStart = {
-            mnemonic: ["", ""],
-            extraContext: {disableRepositions: true}
-        }
-
-        const inputLoop = (await input(cfgStart, async () => {progress("interrupting...", "red"); globalCtx.interrupt = true}))
-        
-        inputLoop(async (cfg) => {
-            
-            
-
-        })
-
-    }
-
-    start()
-       
-    </script>
 
 
 <script id="enigma-util">
@@ -2078,7 +2099,7 @@
             } catch (e) {
                 if (!e.original) {
                     if (render) opsmat(cfg.ops.map((row, i) => `${("000" + i).slice(-4)}: ${row.map((v, j) => v === 0 ? (matrix[i][j] === 0 ? "" : mapops(v) + j) : mapops(v) + j).map(x => x === " +#0" ? "  =1" : x).join("")} ${row.map((v,j) => matrix[i][j] === 0 ? "----" : "").join("")}-> ${mem[i]}`).join("\n"), "brown")
-                    if (render) show(cfg.matrix.join("\n"))
+                    if (render) showMat(cfg.matrix.join("\n"))
                     if (render) out(`${e.message ?? e} \n\n\n-------- memory: ${mem} `, "red")
                     e.original = true
                 }
@@ -2103,7 +2124,6 @@
 
     window.attempts = 0
     window.paused = false
-    window.onclick = () => { paused = !paused; window.initAudio(); try {DeviceMotionEvent.requestPermission()} catch {}}
 
     async function* enumerate () {
 
@@ -2114,7 +2134,7 @@
             if (paused) await(new Promise(o => setInterval(() => {if (!paused) o(true)}, 10)))
 
             if (window.render) prompt(`program#${cfg.i} ${cfg.n} vars`, "red")
-            if (window.render) show(cfg.matrix.join("\n"))
+            if (window.render) showMat(cfg.matrix.join("\n"))
             
             
 
@@ -2153,7 +2173,7 @@
                     attempts++
                     
                     if (render) prompt(`program#${cfg.i} ${cfg.n} vars`, "red")
-                    if (window.render) show(cfg.matrix.join("\n"))
+                    if (window.render) showMat(cfg.matrix.join("\n"))
 
                     const matrix = cfg.matrix
                     const n = matrix[0].length
@@ -2209,7 +2229,7 @@
             const d = dsl()
             d.diff(d.sum(d.one(), d.sum(d.one(), d.one())), d.one())
             console.assert(execute(d.cfg()) === 2n, "test1")
-            show(d.cfg().matrix.join("\n"))
+            if (render) showMat(d.cfg().matrix.join("\n"))
         }
 
         const testMul = () => {
@@ -2219,7 +2239,7 @@
             const seven = d2.sum(three, four)
             mul(d2, seven, three)
             const result2 = execute(d2.cfg())
-            show(d2.cfg().matrix.join("\n"))
+            if (render) showMat(d2.cfg().matrix.join("\n"))
             if (result2 !== 21n) err( `7 * 3 = ${result2} = 21`)
         }
 
@@ -2229,7 +2249,7 @@
             const three = d.sum(d.sum(d.one(), d.one()), d.one())
             factorial(d, four)
             const result = execute(d.cfg())
-            show(d.cfg().matrix.join("\n"))
+            if (render) showMat(d.cfg().matrix.join("\n"))
             if (result !== 24n) err( `4! = ${result} = 24`)
         }
 
@@ -2239,7 +2259,7 @@
             const two = d.sum(d.one(), d.one())
             exp(d, four)
             const result = execute(d.cfg())
-            show(d.cfg().matrix.join("\n"))
+            if (render) showMat(d.cfg().matrix.join("\n"))
             if (result !== 256n) err( `4^4 = ${result} = 256`)
         }
 
@@ -2249,7 +2269,7 @@
             const two = d.sum(d.one(), d.one())
             div(d, five, two)
             const result = execute(d.cfg())
-            show(d.cfg().matrix.join("\n"))
+            if (render) showMat(d.cfg().matrix.join("\n"))
             if (result !== 2n) err( `5 / 2 = ${result} = 2`)
         }
 
@@ -2259,7 +2279,7 @@
             const two = d.sum(d.one(), d.one())
             mod(d, five, two)
             const result = execute(d.cfg())
-            show(d.cfg().matrix.join("\n"))
+            if (render) showMat(d.cfg().matrix.join("\n"))
             if (result !== 1n) err(`5 % 2 = ${result} = 1`)
         }
 
@@ -2294,7 +2314,7 @@
             if (x > maxObserved) maxObserved = x
             if (render) predicate(`====> ${x % max} === ${candidate} ?\n\nmax_covered = ${maxCovered}, max_observed = ${maxObserved} \n`, (x % max) === candidate ? "green" : "red")
             //g(getRandom())
-            g(x) // * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x)
+            if (render) g(x) // * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x)
             return  x % max === candidate //|| x > 900
         })
     })()
@@ -2327,6 +2347,189 @@
         }
 
 
+    </script>
+
+    <script id="SHA">
+
+        function hexToBits(hex) {
+            const bits = [];
+            for (const ch of hex) { const n = parseInt(ch, 16); for (let i = 3; i >= 0; i--) bits.push(((n >> i) & 1) === 1);}
+            return bits;
+        }
+
+        function bitsToHex(bits) {
+            let hex = '';
+            for (let i = 0; i < bits.length; i += 4) { let n = 0; for (let j = 0; j < 4; j++) n = (n << 1) | (bits[i + j] ? 1 : 0); hex += n.toString(16);}
+            return hex;
+        }
+
+        function cloneBits(b) { return b.slice(); }
+
+        //-------------------SHA-256 AST-------------------------------
+        const notArrays = (arr) => arr.map((x) => not(x));
+
+        const shrArrays = (arr, k, templateVar = 1) => [...Array(k).fill(zero(templateVar)), ...arr.slice(0, 32 - k)];
+
+        const rotrArrays = (arr, k) => [...arr.slice(32 - k), ...arr.slice(0, 32 - k)];
+
+        const addBit = (a, b, carry_in) => {
+            const aXorB = xor(a, b);
+            const sum = xor(aXorB, carry_in);
+            const carry_out = or(and(a, b), and(carry_in, aXorB));
+            return [carry_out, sum];
+        };
+
+        const addArrays = (arr1, arr2, templateVar = 1) => {
+            const out = new Array(32);
+            let carry = zero(templateVar);
+
+            for (let i = 31; i >= 0; i--) {
+                const [carry_out, sum] = addBit(arr1[i], arr2[i], carry);
+                out[i] = sum;
+                carry = carry_out;
+            }
+            return out;
+        };
+
+        const addManyArrays = (...arrs) => {
+            let acc = arrs[0];
+            for (let k = 1; k < arrs.length; k++) acc = addArrays(acc, arrs[k]);
+            return acc;
+        };
+
+        const Ch = (x, y, z) => xorArrays(andArrays(x, y), andArrays(notArrays(x), z));
+        const Maj = (x, y, z) => xorArrays(xorArrays(andArrays(x, y), andArrays(x, z)), andArrays(y, z));
+        const Sigma0 = (x) => xorArrays(xorArrays(rotrArrays(x, 2), rotrArrays(x, 13)), rotrArrays(x, 22));
+        const Sigma1 = (x) => xorArrays(xorArrays(rotrArrays(x, 6), rotrArrays(x, 11)), rotrArrays(x, 25));
+        const sigma0 = (x, tv = 1) => xorArrays(xorArrays(rotrArrays(x, 7), rotrArrays(x, 18)), shrArrays(x, 3, tv));
+        const sigma1 = (x, tv = 1) => xorArrays(xorArrays(rotrArrays(x, 17), rotrArrays(x, 19)), shrArrays(x, 10, tv));
+
+        const H_HEX = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+
+         // ---------- constants, as bits ----------
+        const K_HEX = [
+            '428a2f98','71374491','b5c0fbcf','e9b5dba5','3956c25b','59f111f1','923f82a4','ab1c5ed5',
+            'd807aa98','12835b01','243185be','550c7dc3','72be5d74','80deb1fe','9bdc06a7','c19bf174',
+            'e49b69c1','efbe4786','0fc19dc6','240ca1cc','2de92c6f','4a7484aa','5cb0a9dc','76f988da',
+            '983e5152','a831c66d','b00327c8','bf597fc7','c6e00bf3','d5a79147','06ca6351','14292967',
+            '27b70a85','2e1b2138','4d2c6dfc','53380d13','650a7354','766a0abb','81c2c92e','92722c85',
+            'a2bfe8a1','a81a664b','c24b8b70','c76c51a3','d192e819','d6990624','f40e3585','106aa070',
+            '19a4c116','1e376c08','2748774c','34b0bcb5','391c0cb3','4ed8aa4a','5b9cca4f','682e6ff3',
+            '748f82ee','78a5636f','84c87814','8cc70208','90befffa','a4506ceb','bef9a3f7','c67178f2'
+        ];
+
+        const H0_HEX = ['6a09e667','bb67ae85','3c6ef372','a54ff53a','510e527f','9b05688c','1f83d9ab','5be0cd19'];
+        const K = K_HEX.map(hexToBits);
+
+        const sha256DSLFromBits = async (messageBits, ctx, tv = 1, rounds = 64) => {
+
+            const L = messageBits.length;
+            const k = (448 - ((L + 1) % 512) + 512) % 512;
+            let padded = [...messageBits, one(tv)];
+            for (let i = 0; i < k; i++) padded.push(zero(tv));
+            await tock()
+
+            padded = appendArrays(padded, numberToArray(L, 64, tv));
+
+            let H = H_HEX.map((n) => numberToArray(n, 32, tv));
+            await tock()
+            const K = K_HEX.map((n) => numberToArray(parseInt(n, 16), 32, tv))
+
+            const numChunks = padded.length / 512;
+
+            for (let c = 0; c < numChunks; c++) {
+                await tock()
+                const chunk = padded.slice(c * 512, (c + 1) * 512);
+                const W = [];
+
+                for (let t = 0; t < 16; t++) W.push(chunk.slice(t * 32, t * 32 + 32));
+
+
+                for (let t = 16; t < rounds; t++) {
+                    const sig1 = sigma1(W[t - 2], tv);
+                    const sig0 = sigma0(W[t - 15], tv);
+                    await tock()
+                    W.push(addManyArrays(sig1, W[t - 7], sig0, W[t - 16]));
+                }
+                await tock()
+
+                let a = H[0], b = H[1], c2 = H[2], d = H[3];
+                let e = H[4], f = H[5], g = H[6], h = H[7];
+                await tock()
+
+                for (let t = 0; t < rounds; t++) {
+                    await tock()
+                    const T1 = addManyArrays(h, Sigma1(e), Ch(e, f, g), K[t], W[t]);
+                    const T2 = addManyArrays(Sigma0(a), Maj(a, b, c2));
+
+                    h = g; g = f; f = e; e = addArrays(d, T1, tv); d = c2; c2 = b; b = a; a = addArrays(T1, T2, tv);
+                }
+
+
+                H[0] = addArrays(H[0], a, tv);
+                await tock()
+                H[1] = addArrays(H[1], b, tv);
+                await tock()
+                H[2] = addArrays(H[2], c2, tv);
+                await tock()
+                H[3] = addArrays(H[3], d, tv);
+                await tock()
+                H[4] = addArrays(H[4], e, tv);
+                await tock()
+                H[5] = addArrays(H[5], f, tv);
+                await tock()
+                H[6] = addArrays(H[6], g, tv);
+                await tock()
+                H[7] = addArrays(H[7], h, tv);
+
+            }
+
+            await tock()
+
+            return appendArrays(appendArrays(appendArrays(appendArrays(H[0], H[1]), appendArrays(H[2], H[3])),  appendArrays(appendArrays(H[4], H[5]), appendArrays(H[6], H[7]))), []).slice(0, 256);
+
+        };
+
+        const sha256DSL = async (L, ctx, templateVar = 1, rounds = 64) => {
+            const messageVars = allocateArray(L, ctx);
+            const hash = await sha256DSLFromBits(messageVars, ctx, templateVar, rounds);
+            return { messageVars, hash };
+        };
+
+    </script>
+
+    <script id="DLP"></script>
+
+    <script id="MAIN">
+    
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
+    const start = async () => {
+        //------------------------ UI loop--------------------------------
+
+        const cfgStart = {
+            mnemonic: {desc: "Mnemonic", value: "cat cat cat"}
+        }
+
+        const greeting = await p()
+
+        greeting("Check your mnemonic")
+
+        const inputLoop = (await input(cfgStart, undefined, "green", 50, "CHECK MNEMONIC"))
+        
+        inputLoop(async (cfg) => {
+            greeting("Checking mnemonic....")
+
+            await new Promise(c => setInterval(c, 3000))
+
+            greeting("Check your mnemonic")
+
+        })
+
+    }
+
+    start()
+       
     </script>
 
 
@@ -2413,7 +2616,7 @@
 
         let callCounter = 0
 
-        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'SHA-tests']
+        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'MAIN']
 
         const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
 
