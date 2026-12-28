@@ -2554,7 +2554,7 @@
 
             const partialReveal = cfg.mnemonic.value.split(" ")
 
-            const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + i) % wordlist.length])]
+            const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
 
             function groupN(n, arr) {
                 const res = [];
