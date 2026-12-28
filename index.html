@@ -1,6 +1,6 @@
 <html>
 <body></body>
-<script>
+<script id="enigma-io">
     // ---------------------------------------------------------------------------------------------------
     // IO
     document.body.style.backgroundColor = "black"
@@ -167,7 +167,9 @@
     
     const err = (msg) => { out(msg, "red"); throw msg }
 </script>
-<script>
+
+
+<script id="enigma-util">
     //Util
 
     const indicies = (arr) => {return arr.map((x, k) => x > 0 ? k : null).filter(x => x !== null)}
@@ -286,7 +288,7 @@
 
 
 </script>
-<script>
+<script id = "enigma-memoize">
     //Memoization
     const memo = {}
 
@@ -380,90 +382,8 @@
         return isEqv
     }
 </script>
-<script>
-    //Hyper Configurations (Simplicity Control)
 
-    async function* yieldHyperCfg(radix) {
-
-        const previousRadix = radix - 1
-
-        async function* generateWithPrecision(start, bound) {
-            const seen = new Set()
-            let spreadmul = 2
-            for (let nSpread = 2; nSpread / 2 <= bound; nSpread *= spreadmul) {
-                spreadmul *= 2
-                for (let nStep = nSpread; nStep >= 1; nStep = Math.floor(nStep / 2))
-                    for (let n = start; n <= nSpread; n+=nStep) {
-                        if (!seen.has(n) && n <= bound) yield n + 2
-                        if (n <= bound) seen.add(n)
-                    }
-            }
-            yield bound              
-        }
-
-        async function* generateExp(start, bound) {
-            for (let k = start; k < bound; k *= 2) {
-                yield k
-            } 
-            yield bound             
-        }
-
-        async function* yieldHyperCfgDiffOpsN(n, recurseOpsN, commutationRecurseScore, complexityRecurseScore, commutationRegularScore, complexityRegular) {
-            for await (let diffOpsN of generateWithPrecision(3, n - recurseOpsN))
-                for await (let spreadRecurse of generateExp(3, n))
-                    for await (let spreadRegular of generateExp(3, n))
-                        for await (let precision of generateWithPrecision(1, Math.min(spreadRecurse, spreadRegular)))
-                            if (recurseOpsN > previousRadix || commutationRecurseScore > previousRadix || complexityRecurseScore > previousRadix || commutationRegularScore > previousRadix || complexityRegular > previousRadix || diffOpsN > previousRadix || spreadRecurse > previousRadix || spreadRegular > previousRadix)
-                                yield {n, recurseOpsN, commutation: {commutationRecurseScore, complexityRecurseScore, commutationRegularScore, complexityRegular}, diffOpsN, spread: {spreadRecurse, spreadRegular, precision}}
-        }
-
-        async function* yieldHyperCfgComplexityRegular(n, recurseOps, commutationRecurseScore, complexityRecurseScore, commutationRegularScore) {
-            for await (let complexityRegular of generateWithPrecision(3, n))  
-                yield* yieldHyperCfgDiffOpsN(n, recurseOps, commutationRecurseScore, complexityRecurseScore, commutationRegularScore, complexityRegular)
-
-        }
-
-        async function* yieldHyperCfgCommutationRegular(n, recurseOps, commutationRecurseScore, complexityRecurseScore) {
-            for await (let commutationRegularScore of generateWithPrecision(3, n))  
-                yield* yieldHyperCfgComplexityRegular(n, recurseOps, commutationRecurseScore, complexityRecurseScore, commutationRegularScore)
-
-        }
-
-        async function* yieldHyperCfgComplexityRecurse(n, recurseOps, commutationRecurseScore) {
-            for await (let complexityRecurseScore of generateWithPrecision(3, recurseOps))  
-                yield* yieldHyperCfgCommutationRegular(n, recurseOps, commutationRecurseScore, complexityRecurseScore)
-            
-        }
-
-        async function* yieldHyperCfgCommutationRecurse(n, recurseOps) {
-            for await (let commutationRecurseScore of generateWithPrecision(3, recurseOps))  
-                yield* yieldHyperCfgComplexityRecurse(n, recurseOps, commutationRecurseScore)
-
-        }
-
-        async function* yieldHyperCfgRecurse(n) {
-            for await (let recurseOps of generateWithPrecision(3, n)) 
-                yield* yieldHyperCfgCommutationRecurse(n, recurseOps)
-        }
-
-
-
-        for await (let n of generateWithPrecision(3, radix))
-            yield* yieldHyperCfgRecurse(n)
-
-    }
-
-    (async () => {
-        //for await (hcfg of yieldHyperCfg(7)) {
-            //console.log(hcfg)
-        //}
-    })()
-    
-
-
-</script>
-
-<script>
+<script id="enigma-generation">
     //Matrix Generation
                 
     const skipPredicate = (n, extraPredicates, opnum, commutation, spread) => {
@@ -610,7 +530,7 @@
     }
 
 </script>
-<script>
+<script id="enigma-dsl">
 
     // ---------------------------------------------------------------------------------------------------
     // DSL
@@ -726,7 +646,7 @@
         })
     }
 </script>
-<script>
+<script id="enigma-machine">
 
     // ---------------------------------------------------------------------------------------------------
     // Machine
@@ -937,7 +857,7 @@
     }
 </script>
 
-<script>
+<script id="enigma-enumeration">
     // ---------------------------------------------------------------------------------------------------
     // Enumerate
 
@@ -1042,7 +962,7 @@
     }
 
 </script>
-<script>
+<script id="enigma-tests">
 
     (async () => { 
         const testAddSub = () => {
