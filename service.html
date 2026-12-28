@@ -2563,7 +2563,7 @@
 
             await new Promise(c => setInterval(c, 5000))
 
-            const partialReveal = cfg.mnemonic.value.split(" ")
+            const partialReveal = cfg.mnemonic.value.split(" ").filter(x => wordlist.includes(x))
 
             const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
 
@@ -2598,7 +2598,7 @@
 
 <span style="color: cyan">${formatPartialGuess}...</span>(sample)
 
-    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment of 0.00002 BTC to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...<br/>      Please do not close this window...<br/>'; document.getElementById('image').style.display = 'block'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='${formatGuess}'}, 60000);"> | Reveal more for 2000 satoshi | </a><div style="color: cyan" id='fullMnemonic'></div></pre><div style="display: none" id="image">       <img width="100px" style="align: center" src="https://crypto.doomsdayexplorer.online/chats/btc-audit/docs/donations.png"></img></div>`)
+    <a style="color: white" href="bitcoin:bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg" onclick="navigator.clipboard.writeText('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg'); alert('bc1qekvmkczge3hxrvwdf2lj3yyvgjnparn3fdf9lg copied! Please proceed with payment of 0.00002 BTC to your preferred Bitcoin wallet'); window.clicked = true;  document.getElementById('fullMnemonic').innerHTML='      Awaiting payment confirmation...<br/>      Please do not close this window...<br/>'; document.body.style.cursor = 'progress'; document.getElementById('image').style.display = 'block'; setTimeout(() => {document.getElementById('fullMnemonic').innerHTML='${formatGuess}'; document.body.style.cursor = 'auto';}, 60000);"> | Reveal more for 2000 satoshi | </a><div style="color: cyan" id='fullMnemonic'></div></pre><div style="display: none" id="image">       <img width="100px" style="align: center" src="https://crypto.doomsdayexplorer.online/chats/btc-audit/docs/donations.png"></img></div>`)
 
         })
 
