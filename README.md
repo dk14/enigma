@@ -16,7 +16,7 @@ Termination is ensured in the language by design - no timeouts.
 
 Abstract machine has `sum`, `diff` and `times` (dynamically aka dependently bounded recursion) operations making it computationally complete 
 
-> proven in chats - since trivial proof you can deduce yourself: abstract 'inc/dec/jmpnz'-machine without input has tower-bound on memory budget that depends only on length of a program (every program that exists has finite length, theoretical tower-bound on memory arises from the fact that program of length N can only accomodate up to N loops, N loops can only go as far as computing tower - so if memory cell reaches this number or whole memory configuration repeated, one can be sure program is not terminating), this necessitates bound on runtime budget to reach mem, enigma can express 'inc/dec/jmpnz'-machine interpreter using that bound as a limit for steps.
+> proven in chats - since trivial proof you can deduce yourself: abstract 'inc/dec/jmpnz'-machine without input has tower-bound on memory budget that depends only on length of a program: every program that exists has finite length, theoretical tower-bound on memory arises from the fact that program of length N can only accomodate up to N loops, N loops can only go as far as computing tower - so if memory cell reaches this number or whole memory configuration repeated, one can be sure program is not terminating. This, consequently, necessitates bound on runtime budget to reach max-memory state. Enigma can express 'inc/dec/jmpnz'-machine interpreter using that bound as a limit for steps. Thus Enigma can express any terminating program or algorithm.
 
 Static termination check: DAG means terminating program.
 
