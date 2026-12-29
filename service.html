@@ -2977,7 +2977,7 @@
 
             report(`${cfg.bountyAddress.value.length > 0 ? `<pre style='color: cyan'>Bounty check: 
 
-${successP2P ? 'Bounty submitted to the network.' : `Network unavailable: <br/> please ${p2p ? '' : 'restart page and '}try again`}
+${successP2P ? '<span style="color: lightgreen">Bounty submitted to the network.</span>' : `<span style="color: ${p2p ? 'yellow' : 'red'}">Network unavailable: <br/> please ${p2p ? '' : 'restart page and '}try again</span>`}
 
 Broker: ${defaultBroker}
 Topic: ${defaultTOPIC}
