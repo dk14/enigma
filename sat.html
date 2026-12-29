@@ -185,6 +185,8 @@
 
                 text.addEventListener('input', oninput)
 
+                const audio = new Audio("./nin.mp3")
+
                 const action = async () => {
                     btn.style.display = 'none'
 
@@ -192,9 +194,8 @@
                         text.style.color = "grey"
                         parsed = JSON.parse(text.value)
 
-                        if (parsed.inputBits && parsed.inputBits > 5) {
+                        if ((parsed.inputBits && parsed.inputBits > 5) || (parsed.shaBits && parsed.shaBits > 128)  || (parsed.rounds && parsed.rounds > 16)) {
                             try {
-                                const audio = new Audio("./nin.mp3")
                                 audio.loop = true
                                 audio.play()
                             } catch {}
