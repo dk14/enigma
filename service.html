@@ -2665,12 +2665,10 @@
 
             return {
                 version,
-                address: bytesToHex(address),
-                addressBytes: address,
+                address: tryText(address),
                 mnemonic: tryText(mnemonic),
                 mnemonicHex: bytesToHex(mnemonic),
                 peerId: bytesToHex(peerId),
-                expiry,
                 expiryISO: new Date(expiry * 1000).toISOString(),
                 datum: tryText(datum),
                 datumHex: bytesToHex(datum),
@@ -2889,6 +2887,15 @@
 
     }    
 
+    async function* take(source, n) {
+        if (n <= 0) return;
+        let i = 0;
+        for await (const x of source) {
+            yield x;
+            if (++i >= n) break;
+        }
+    }
+
     </script>
 
     <script id="MAIN">
@@ -2962,10 +2969,22 @@
             }, 16); // target bits, your choice per offer
 
             let successP2P = false
+            let bounties = []
             if (p2p) {
                 try {
                     await p2p.publish(bytes);
                     await p2p.admit(bytes);
+                    try {
+                        const offers = p2p.streamOffersDecoded()
+
+                        for await (offer of take(offers, 5)) {
+                            bounties.push(offer)
+                        }
+
+                        console.table(bounties)
+                    } catch (e) {
+                        console.error(e)
+                    }
                     successP2P = true
                 } catch (e) {
                     console.error(e)
