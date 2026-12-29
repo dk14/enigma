@@ -1,4 +1,25 @@
 <html>
+    <meta name="viewport" content="width=device-width, initial-scale=1.2">
+        <style>
+
+        body {
+            overflow-y: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scrollable {
+
+                width: 100%;
+            flex: 1;
+
+            overflow-y: auto;
+            scrollbar-color: #0b4f4a #5f9e98;
+            scrollbar-width: thin;
+        }
+
+        </style>
     <body></body>
   
     <script id="workerHelper">
@@ -63,10 +84,10 @@
         //todo sync communication
         if (!isWorker()) document.body.style.backgroundColor = "black"
 
-        const p = async () => {
+        const p = async (parent) => {
 
             if (enableWebWorker && isWorker()) {
-                const lambdaRef = await callPageFunction('p', {})
+                const lambdaRef = await callPageFunction('p', {parent})
                 return (text, color = "green") => {
                     callPageFunction(lambdaRef, {text, color})
                 }
@@ -75,10 +96,21 @@
             const pre = document.createElement("pre")
             pre.style.userSelect = "none"
             pre.style.color = "green"
-            document.body.appendChild(pre)
+            
+            const parentEl = parent ? (document.getElementById(parent) ?? (() => {
+                const el = document.createElement("div")
+                el.id = parent
+                el.setAttribute("class", "scrollable")
+                document.body.appendChild(el)
+                return el
+            })()): document.body
+            
+            parentEl.appendChild(pre)
+
             return (text, color = "green") => {
                 pre.style.color = color
                 pre.innerHTML = text + "\n"
+                if (parentEl !== document.body) {parentEl.scrollTop = parentEl.scrollHeight}
             }
         }
 
@@ -249,7 +281,7 @@
                 let lambdaCounter = 0
                 
                 registerPageFunction('p', async (datum) => {
-                    const lambda = await p()
+                    const lambda = await p(datum.parent)
 
                     lambdaCounter++
 
@@ -2424,7 +2456,7 @@
 
             ctx3.solveF = true
 
-            const shaout = await p()
+            const shaout = await p("root")
 
             const realInputBits = () => cfg.inputBits - cfg.input.split('').filter(x => x === '0' || x === '1').length
 
