@@ -2921,9 +2921,12 @@
 
 
         let complete = undefined
+
+        let reject = undefined
+
         const interrupt = () => {
             if (complete) complete()
-
+            if (reject) reject(new Error("interrupted!"))
         }
 
         const inputLoop = (await input(cfgStart, interrupt, "green", 50, "CHECK MNEMONIC"))
@@ -2933,24 +2936,34 @@
         const peerId = crypto.getRandomValues(new Uint8Array(16));
 
         let p2p = undefined  
-
-        try {
-            p2p = await Promise.race([
-                startP2P(),
-                new Promise((_, rej) => setTimeout(() => rej(new Error('db open and p2p init timeout, blocked?')), 3000))
-            ]);
-        } catch (e) {
-            console.warn(e)
-        }
-        
         
         inputLoop(async (cfg) => {
             report("Checking mnemonic....")
+
+            if (!p2p) {
+                try {
+                    p2p = await Promise.race([
+                        startP2P(),
+                        new Promise((_, rej) => {
+                            reject = rej
+                            setTimeout(() => rej(new Error('db open and p2p init timeout, blocked?')), 3000)
+                        })
+                    ]);
+                } catch (e) {
+                    console.warn(e)
+                } finally {
+                    reject = undefined
+                }
+
+            }
+            
 
             await new Promise(c => {
                 complete = c
                 setTimeout(c, 5000)
             })
+
+            complete = undefined
 
             const partialReveal = cfg.mnemonic.value.split(" ").filter(x => wordlist.includes(x))
 
