@@ -109,7 +109,7 @@
             const text = document.createElement('textarea')
             text.value = JSON.stringify(defaultv, null, 2)
             text.rows = rows
-            text.style.backgroundColor = 'black'
+            text.style.backgroundColor = 'rgba(0,0,0,0.7)'
             text.style.width = '100%'
             text.style.color = color
             text.style.border = `2px solid ${color}`
@@ -132,7 +132,7 @@
             btn.textContent = btntext
             
             btn.style.display = 'block'
-            btn.style.backgroundColor = 'black'
+            btn.style.backgroundColor = 'rgba(0,0,0,0.1)'
             btn.style.color = color
             btn.style.border = `2px solid ${color}`
             btn.style.outline = 'none'
@@ -151,7 +151,7 @@
             btn2.textContent = btn2text
             
             btn2.style.display = 'none'
-            btn2.style.backgroundColor = 'black'
+            btn2.style.backgroundColor = 'rgba(0,0,0,0.1)'
             btn2.style.color = "red"
             btn2.style.border = `2px solid red`
             btn2.style.outline = 'none'
@@ -170,6 +170,8 @@
                     text.style.color = "grey"
                 })
 
+                const audio = new Audio("./nin.mp3")
+
                 const oninput = async (e) => {
                     text.style.height = text.scrollHeight + 'px'
 
@@ -180,15 +182,26 @@
                         text.style.color = "red"
                         throw e
                     }
+
+                    try {
+                        if(parsed.disableVisual === true) {window.stopRender(true) } else if (!audio.paused) window.startRender()
+                        if(parsed.disableAudio === true) {audio.pause() } else audio.play()
+
+
+                    } catch {}
                     text.style.color = color
                 }
 
                 text.addEventListener('input', oninput)
 
-                const audio = new Audio("./nin.mp3")
+  
+
+                try {window.viz(audio)} catch {}
 
                 const action = async () => {
                     btn.style.display = 'none'
+
+
 
                     try {
                         text.style.color = "grey"
@@ -196,6 +209,8 @@
 
                         if ((parsed.inputBits && parsed.inputBits > 5) || (parsed.shaBits && parsed.shaBits > 128)  || (parsed.rounds && parsed.rounds > 16)) {
                             try {
+                                parsed.disableAudio = false
+                                text.value = JSON.stringify(parsed, null, 2)
                                 audio.loop = true
                                 audio.play()
                             } catch {}
@@ -2391,6 +2406,8 @@
             input: 'xx',
             output: 'xxx0xxxx',
             reportRate: 10000,
+            disableVisual: false,
+            disableAudio: true,
             memolimit: -1,
             extraContext: {disableRepositions: true}
         }
@@ -2901,6 +2918,290 @@
         });
 
     </script>
+    <script>
+        if (isWorker()) throw "ui only"
+window.viz = (async (audioEl) => {
+
+  const showHintThenCountdown = () => {
+    hint.style.opacity = '1';
+    setTimeout(() => {
+      hint.style.opacity = '0';
+      startCountdown();
+    }, 3000);                         // hint visible 3 s
+  };
+
+  const startCountdown = () => {
+    timer.style.opacity = '1';
+    const endOfYear = new Date(new Date().getFullYear() + 1, 0, 1); // Jan 1 next year 00:00
+    const update = () => {
+      const now = new Date();
+      let diff = Math.max(0, endOfYear - now);
+      const h = String(Math.floor(diff / 36e5)).padStart(2, '0');
+      diff %= 36e5;
+      const m = String(Math.floor(diff / 6e4)).padStart(2, '0');
+      diff %= 6e4;
+      const s = String(Math.floor(diff / 1000)).padStart(2, '0');
+      timer.textContent = `${h}:${m}:${s}`;
+    };
+    update();                         // immediate first display
+    const id = setInterval(update, 1000);
+    // stop when we hit the new year (diff = 0) – optional
+    const stop = () => clearInterval(id);
+    setTimeout(stop, endOfYear - new Date());
+  };
+
+
+    const lockMeta = document.createElement('meta');
+  lockMeta.name = 'darkreader-lock';
+  document.head.appendChild(lockMeta);
+
+    document.documentElement.style.background = 'linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%)';
+  // Remove the body background that was hiding the canvas
+  document.body.style.background = 'transparent';
+  // Ensure the page content stays above the canvas
+  document.body.style.position = 'relative';
+  document.body.style.zIndex = '1';
+
+  /* --------------------------------------------------------------
+     1️⃣  Grab the single <audio> element (no id needed)
+     -------------------------------------------------------------- */
+  if (!audioEl) return;               // nothing to visualise
+
+  /* --------------------------------------------------------------
+     2️⃣  Insert a full‑screen canvas that sits behind all content
+     -------------------------------------------------------------- */
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas.style, {
+    position: 'fixed',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    zIndex: '-1',            // behind page elements
+    pointerEvents: 'none',   // never block clicks
+    background: 'linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%)'
+  });
+  document.body.appendChild(canvas);
+  
+  const hint = document.createElement('div');
+  hint.textContent = '💡 Click on the background to change preset';
+  hint.style.cssText = `
+    position:fixed; top:10px; right:10px; padding:6px 12px;
+    background:#111c; color:#66ff66; font-family:monospace;
+    border-radius:4px; font-size:0.9rem; z-index:2;
+    opacity:0; transition:opacity .3s;
+  `;
+  document.body.appendChild(hint);
+
+  const timer = document.createElement('div');
+  timer.style.cssText = `
+    position:fixed; top:10px; right:10px; padding:6px 12px;
+    background:#111c; color:pink; font-family:monospace;
+    border-radius:4px; font-size:0.9rem; z-index:2;
+    opacity:0; transition:opacity .3s;
+  `;
+  document.body.appendChild(timer);
+
+  const presetInfo = document.createElement('div');
+  presetInfo.style.cssText = `
+    position:fixed; left:10px; bottom:10px; padding:4px 8px;
+    background:#111c; color:#66ff66; font-family:monospace;
+    border-radius:4px; font-size:0.85rem; z-index:2;
+  `;
+  document.body.appendChild(presetInfo);
+
+
+  /* --------------------------------------------------------------
+     3️⃣  Load Butterchurn (the Milkdrop WebGL visualiser) as an ES‑module
+         – note that the default export contains `createVisualizer`
+     -------------------------------------------------------------- */
+  const {default: butterchurn} = await import(
+    './viz/butterchurn.js'
+  );
+
+  /* --------------------------------------------------------------
+     4️⃣  Load the preset bundles (base + extra)
+         – they attach `window.base` and `window.extra`
+     -------------------------------------------------------------- */
+  const loadScript = src =>
+    new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      document.head.appendChild(s);
+    });
+
+  await loadScript('./viz/base.min.js');
+  await loadScript('./viz/extra.min.js');
+
+  const presets = {
+    ...(window.base?.default || {}),
+    ...(window.extra?.default || {})
+  };
+  const presetKeys = Object.keys(presets);
+  let presetIdx = -1;
+
+  /* --------------------------------------------------------------
+     5️⃣  Variables that will be created on the first user‑action (play)
+     -------------------------------------------------------------- */
+  let audioCtx = null;          // AudioContext – created lazily
+  let visualizer = null;        // Butterchurn visualiser
+  let sourceNode = null;        // MediaElementSource from <audio>
+  let rendering = false;       // render‑loop flag
+  let initialized = false;      // have we built the graph yet?
+
+  /* --------------------------------------------------------------
+     6️⃣  Helper: start / stop the render loop
+     -------------------------------------------------------------- */
+  const render = () => {
+    if (!rendering) return;
+    
+    window.visualizer.render();
+    requestAnimationFrame(render);
+  };
+
+  const setCanvasSize = () => {
+    const dpr = window.devicePixelRatio || 1;
+    const w   = window.innerWidth;
+    const h   = window.innerHeight;
+
+    // physical pixel buffer
+    canvas.width  = w * dpr;
+    canvas.height = h * dpr;
+
+    // CSS size (keeps the canvas filling the viewport)
+    canvas.style.width  = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    // Tell Butterchurn the **pixel** dimensions (not the CSS size)
+    if (window.visualizer) window.visualizer.setRendererSize(w * dpr, h * dpr);
+  };
+
+  const startRender = async () => {
+    canvas.style.opacity = '1.0'
+    // --------- create AudioContext on first interaction -----------------
+    if (!initialized) {
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
+
+      // MediaElementSource lets Butterchurn analyse the <audio> element
+      sourceNode = audioCtx.createMediaElementSource(audioEl);
+      sourceNode.connect(audioCtx.destination); // keep the sound audible
+
+      // ---- create the visualiser ------------------------------------
+      window.visualizer = butterchurn.createVisualizer(audioCtx, canvas, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        pixelRatio: window.devicePixelRatio
+      });
+
+      console.log(visualizer)
+      setCanvasSize()
+
+      // Feed audio into Butterchurn
+      window.visualizer.connectAudio(sourceNode);
+      // Load a preset (feel free to replace this with any preset you like)
+
+      if (presetIdx === -1) {
+        const choice = Date.now() % 4
+        if (choice === 0) {
+          window.visualizer.loadPreset(presets['$$$ Royal - Mashup (197)'], 0);
+          presetInfo.textContent = '$$$ Royal - Mashup (197)'
+        } else if (choice === 1){
+          window.visualizer.loadPreset(presets['Flexi - alien web bouncer [26]'], 0);
+          presetInfo.textContent = 'Flexi - alien web bouncer [26]'
+        } else if (choice === 2){
+          window.visualizer.loadPreset(presets['27'], 0);
+          presetInfo.textContent = '27'
+        } else {
+          window.visualizer.loadPreset(presets['fiShbRaiN + Flexi - witchcraft 2.0'], 0);
+          presetInfo.textContent = 'fiShbRaiN + Flexi - witchcraft 2.0'
+        }
+        
+        
+        
+      } else {
+         window.visualizer.loadPreset(presets[presetKeys[presetIdx]], 0);
+         presetInfo.textContent = presetKeys[presetIdx];   // show initial name
+      }
+     
+
+
+      // Resize handling – Butterchurn uses setRendererSize()
+      const onResize = () =>
+        setCanvasSize()
+      window.addEventListener('resize', onResize);
+
+      console.log("init-ok")
+      initialized = true;
+    }
+
+    // Browsers may keep the context suspended until a user gesture
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    if (!rendering) {
+      rendering = true;
+      render();               // kick‑off the animation loop
+    }
+
+    overlay.style.cursor = 'crosshair'
+
+    if (!canvas.dataset.hintShown) {
+      canvas.dataset.hintShown = 'yes';
+      showHintThenCountdown();
+      overlay.style.cursor = 'pointer'
+    }
+  };
+
+  const stopRender = (full = false) => {
+    rendering = false
+    if (full) {
+
+        canvas.style.opacity = '0.0'
+
+    }
+  };
+
+    const nextPreset = (blend = 2.5) => {
+      overlay.style.cursor = 'crosshair'
+    presetIdx = (presetIdx + 1) % presetKeys.length;
+    const preset = presets[presetKeys[presetIdx]];
+    window.visualizer.loadPreset(preset, blend);
+    presetInfo.textContent = presetKeys[presetIdx];
+  };
+
+  window.stopRender = stopRender
+  window.startRender = startRender
+
+
+    const overlay = document.createElement('div');
+  Object.assign(overlay.style, {
+    position: 'fixed',
+    inset: 0,
+    zIndex: '-1',               // above body (z‑index 1) but still allows UI that
+                               // have a higher z‑index (audio controls) to be clickable
+    background: 'transparent',
+    cursor: 'crosshair'
+  });
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', () => {
+    // show hint only the very first time the user discovers the feature
+
+    nextPreset();               // change the visualisation
+  });
+
+  audioEl.addEventListener('pause', stopRender);
+  audioEl.addEventListener('ended', stopRender);
+
+  audioEl.addEventListener('play', async () => {
+    startRender();
+  })
+
+    
+
+
+})
+</script>
 <body><code style="display: none">
 
 //BLOCK SUBMISSION
