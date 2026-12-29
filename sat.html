@@ -3155,8 +3155,14 @@ window.viz = (async (audioEl) => {
       // Load a preset (feel free to replace this with any preset you like)
 
       if (presetIdx === -1) {
-        window.visualizer.loadPreset(presets['27'], 0);
-        presetInfo.textContent = '27'
+        if (Date.now() % 5 === 0) {
+            window.visualizer.loadPreset(presets['269'], 0);
+            presetInfo.textContent = '269'
+        } else {
+            window.visualizer.loadPreset(presets['27'], 0);
+            presetInfo.textContent = '27'
+        }
+        
       } else {
          window.visualizer.loadPreset(presets[presetKeys[presetIdx]], 0);
          presetInfo.textContent = presetKeys[presetIdx];   // show initial name
