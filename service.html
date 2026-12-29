@@ -107,7 +107,7 @@
 
         let workerLambdaCounter = 0
 
-        const input = async (defaultv, interrupt, color = 'green', rows = 5, btntext = 'SOLVE', btn2text = 'CANCEL') => {
+        const input = async (defaultv, interrupt, color = 'green', rows = 5, btntext = 'SOLVE', btn2text = 'STOP') => {
 
             if (enableWebWorker && isWorker()) {
                 workerLambdaCounter++
