@@ -17,6 +17,8 @@
             overflow-y: auto;
             scrollbar-color: #0b4f4a #5f9e98;
             scrollbar-width: thin;
+            background-color: rgba(148, 154, 245, 0.2);
+            filter: brightness(2), contrast(3)
         }
 
         </style>
@@ -96,6 +98,7 @@
             const pre = document.createElement("pre")
             pre.style.userSelect = "none"
             pre.style.color = "green"
+           
             
             const parentEl = parent ? (document.getElementById(parent) ?? (() => {
                 const el = document.createElement("div")
@@ -110,6 +113,7 @@
             return (text, color = "green") => {
                 pre.style.color = color
                 pre.innerHTML = text + "\n"
+                 pre.style.filter = "brightness(2), saturation(2)"
                 if (parentEl !== document.body) {parentEl.scrollTop = parentEl.scrollHeight}
             }
         }
@@ -141,7 +145,7 @@
             const text = document.createElement('textarea')
             text.value = JSON.stringify(defaultv, null, 2)
             text.rows = rows
-            text.style.backgroundColor = 'rgba(0,0,0,0.7)'
+            text.style.backgroundColor = 'rgba(0,0,0,0.1)'
             text.style.width = '100%'
             text.style.color = color
             text.style.border = `2px solid ${color}`
@@ -151,6 +155,7 @@
             text.style.display = 'block'
             text.style.minHeight = '150px'
             text.style.boxSizing = 'border-box'
+            text.style.filter = 'brightness(2)'
 
             text.style.height = text.scrollHeight + 'px'
 
@@ -169,6 +174,7 @@
             btn.style.border = `2px solid ${color}`
             btn.style.outline = 'none'
             btn.style.textAlign = 'center'
+            btn.style.filter = 'brightness(2)'
 
             
             btn.style.boxSizing = 'border-box'
@@ -183,6 +189,7 @@
             btn2.textContent = btn2text
             
             btn2.style.display = 'none'
+            btn2.style.filter = 'brightness(2)'
             btn2.style.backgroundColor = 'rgba(0,0,0,0.1)'
             btn2.style.color = "red"
             btn2.style.border = `2px solid red`
