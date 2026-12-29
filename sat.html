@@ -191,6 +191,14 @@
                     try {
                         text.style.color = "grey"
                         parsed = JSON.parse(text.value)
+
+                        if (parsed.inputBits && parsed.inputBits > 5) {
+                            try {
+                                const audio = new Audio("./nin.mp3")
+                                audio.loop = true
+                                audio.play()
+                            } catch {}
+                        }
                         const cancel = setInterval(oninput, 100)
                         if (interrupt) btn2.style.display = 'block'
                         await handler(parsed)
