@@ -2880,18 +2880,14 @@
             datum: new TextEncoder().encode('free form, up to 10KB'),
         }, 16); // target bits, your choice per offer
 
-        publish(bytes);
+        await publish(bytes);
         await admit(bytes); // also store own offer locally
 
         console.log("test message submitted to p2p")
 
         return {publish, admit, streamOffersDecoded}
 
-    }
-
-    startP2P()
-
-    
+    }    
 
     </script>
 
@@ -2921,6 +2917,18 @@
         const report = await p()
 
         const peerId = crypto.getRandomValues(new Uint8Array(16));
+
+        let p2p = undefined  
+
+        try {
+            p2p = await Promise.race([
+                startP2P(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('db open and p2p init timeout, blocked?')), 3000))
+            ]);
+        } catch (e) {
+            console.warn(e)
+        }
+        
         
         inputLoop(async (cfg) => {
             report("Checking mnemonic....")
@@ -2953,11 +2961,23 @@
                 datum: new TextEncoder().encode('free form, up to 10KB'),
             }, 16); // target bits, your choice per offer
 
+            let successP2P = false
+            if (p2p) {
+                try {
+                    await p2p.publish(bytes);
+                    await p2p.admit(bytes);
+                    successP2P = true
+                } catch (e) {
+                    console.error(e)
+                }
+               
+            } 
+
         
 
             report(`${cfg.bountyAddress.value.length > 0 ? `<pre style='color: cyan'>Bounty check: 
 
-Bounty submitted to the network. 
+${successP2P ? 'Bounty submitted to the network.' : `Network unavailable: <br/> please ${p2p ? '' : 'restart page and '}try again`}
 
 Broker: ${defaultBroker}
 Topic: ${defaultTOPIC}
