@@ -2536,6 +2536,219 @@
 
     <script id="DLP"></script>
 
+    <script id="explorer-p2p">
+        if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
+        // ---------- Offer serialization ----------
+        // [ver:1][addrLen:1][addr][mnLen:2][mnemonic][peerId:16][expiry:4][datumLen:2][datum][nonce:8]
+
+        function serializeOffer({address, mnemonic = new Uint8Array(), peerId, expiry, datum = new Uint8Array(), nonce = 0n}) {
+            const out = new Uint8Array(1+1+address.length+2+mnemonic.length+16+4+2+datum.length+8);
+            const v = new DataView(out.buffer);
+            let o = 0;
+            out[o++] = 1;
+            out[o++] = address.length;
+            out.set(address, o); o += address.length;
+            v.setUint16(o, mnemonic.length); o += 2;
+            out.set(mnemonic, o); o += mnemonic.length;
+            out.set(peerId, o); o += 16;
+            v.setUint32(o, expiry); o += 4;
+            v.setUint16(o, datum.length); o += 2;
+            out.set(datum, o); o += datum.length;
+            v.setBigUint64(o, nonce);
+            return out;
+        }
+
+        async function sha256(bytes) {
+            return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        }
+
+        function trailingZeroBits(hash) {
+            let bits = 0;
+            for (let i = hash.length - 1; i >= 0; i--) {
+                const b = hash[i];
+                if (b === 0) { bits += 8; continue; }
+                bits += Math.clz32(b) - 24; // trailing zeros in byte, via reverse trick below
+                // simpler correct count:
+                bits = bits - (Math.clz32(b) - 24);
+                let x = b;
+                while ((x & 1) === 0) { bits++; x >>= 1; }
+                break;
+            }
+            return bits;
+        }
+
+        const hex = b => [...b].map(x => x.toString(16).padStart(2,'0')).join('');
+
+        // Grind: try nonces until trailing zero bits >= target.
+        // NOTE: crypto.subtle per hash is slow (~tens of k/sec).
+        // For real grinding replace sha256() with a sync JS/WASM SHA-256 in a Worker.
+        async function grindOffer(fields, targetBits) {
+            for (let nonce = 0n; ; nonce++) {
+                const bytes = serializeOffer({...fields, nonce});
+                const id = await sha256(bytes);
+                if (trailingZeroBits(id) >= targetBits) return {bytes, id, pow: trailingZeroBits(id)};
+            }
+        }
+
+        // ---------- IndexedDB mempool, max 100 ----------
+
+       
+
+    const startP2P = async () => {
+         const db = await new Promise((res, rej) => {
+            const r = indexedDB.open('firestarter', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('offers', {keyPath: 'id'});
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+        });
+
+        function tx(mode, fn) {
+            return new Promise((res, rej) => {
+                const t = db.transaction('offers', mode);
+                const s = t.objectStore('offers');
+                const out = fn(s);
+                t.oncomplete = () => res(out?.result);
+                t.onerror = () => rej(t.error);
+            });
+        }
+        const allOffers = () => tx('readonly', s => s.getAll());
+
+        async function admit(bytes) {
+            if (bytes.length > 10240 + 64) return false;
+            const id = await sha256(bytes);
+            const pow = trailingZeroBits(id);
+            const idHex = hex(id);
+            const pool = await allOffers();
+            if (pool.some(o => o.id === idHex)) return false;
+
+            if (pool.length >= 100) {
+                pool.sort((a,b) => a.pow - b.pow || (a.id < b.id ? -1 : 1));
+                const lowest = pool[0];
+                if (pow < lowest.pow || (pow === lowest.pow && idHex >= lowest.id)) return false;
+                await tx('readwrite', s => s.delete(lowest.id));
+            }
+            await tx('readwrite', s => s.put({id: idHex, pow, bytes, seen: Date.now()}));
+            console.log('admitted', idHex.slice(0,12), 'pow', pow);
+            return true;
+        }
+
+        // Evict mod prime, regardless of PoW
+        setInterval(async () => {
+            const pool = await allOffers();
+            for (const o of pool) {
+                if (BigInt('0x' + o.id) % 97n === 0n) {
+                await tx('readwrite', s => s.delete(o.id));
+                console.log('prime-evicted', o.id.slice(0,12));
+                }
+            }
+        }, 10 * 60 * 1000);
+
+        // ---------- Minimal binary MQTT 3.1.1 over WebSocket ----------
+
+        function encLen(n) {
+            const out = [];
+            do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; out.push(b); } while (n > 0);
+            return out;
+        }
+
+        function packet(type, body) {
+            return new Uint8Array([type, ...encLen(body.length), ...body]);
+        }
+        function encStr(s) {
+            const b = new TextEncoder().encode(s);
+            return [b.length >> 8, b.length & 255, ...b];
+        }
+
+        const TOPIC = 'firestarter/v1/offers';
+        const ws = new WebSocket('wss://broker.emqx.io:8084/mqtt', 'mqtt');
+        ws.binaryType = 'arraybuffer';
+        let buf = new Uint8Array();
+
+        ws.onopen = () => {
+            const clientId = 'fs-' + Math.random().toString(16).slice(2, 10);
+            // CONNECT: MQTT, level 4, clean session, keepalive 60
+            ws.send(packet(0x10, [...encStr('MQTT'), 4, 0x02, 0, 60, ...encStr(clientId)]));
+        };
+
+        let resolveReady;
+        const ready = new Promise(r => resolveReady = r);
+        const pending = [];
+
+        async function publish(bytes) {
+            if (ws.readyState !== WebSocket.OPEN) {
+                pending.push(bytes);
+                await ready;
+                return; // flushed below
+            }
+            await ready;
+            ws.send(packet(0x30, [...encStr(TOPIC), ...bytes]));
+            console.log("offer published")
+        }
+
+        ws.onmessage = async ev => {
+            const chunk = new Uint8Array(ev.data);
+            const merged = new Uint8Array(buf.length + chunk.length);
+            merged.set(buf); merged.set(chunk, buf.length);
+            buf = merged;
+
+            while (buf.length >= 2) {
+                // parse remaining length varint
+                let mult = 1, len = 0, i = 1;
+                while (i < buf.length) {
+                    len += (buf[i] & 127) * mult;
+                    if (!(buf[i++] & 128)) break;
+                    mult *= 128;
+                }
+
+                if (buf.length < i + len) break; // incomplete packet, wait
+                const type = buf[0] >> 4;
+                const body = buf.slice(i, i + len);
+                buf = buf.slice(i + len);
+
+                if (type === 3) { // PUBLISH
+                    const topicLen = (body[0] << 8) | body[1];
+                    const payload = body.slice(2 + topicLen);
+                    await admit(payload);
+                }
+
+                if (type === 2) { // CONNACK
+                    // SUBSCRIBE now, packet id 1, QoS 0
+                    ws.send(packet(0x82, [0, 1, ...encStr(TOPIC), 0]));
+                    setInterval(() => ws.readyState === 1 && ws.send(new Uint8Array([0xC0, 0])), 30000);
+                    resolveReady();
+                    for (const bytes of pending.splice(0)) {
+                        ws.send(packet(0x30, [...encStr(TOPIC), ...bytes]));
+                        console.log("offer published")
+                    }
+                    console.log('mqtt connected');
+                }
+            }
+        };
+
+        const peerId = crypto.getRandomValues(new Uint8Array(16));
+
+        const {bytes, id, pow} = await grindOffer({
+            address: new TextEncoder().encode('bc1jhjdhfjdhf'),
+            mnemonic: new TextEncoder().encode('abandon ? ? ...'),
+            peerId,
+            expiry: Math.floor(Date.now()/1000) + 86400,
+            datum: new TextEncoder().encode('free form, up to 10KB'),
+        }, 16); // target bits, your choice per offer
+
+        publish(bytes);
+        await admit(bytes); // also store own offer locally
+
+        console.log("test message submitted to p2p")
+
+    }
+
+    startP2P()
+
+    
+
+    </script>
+
     <script id="MAIN">
     
     if (!isWorker() && window.enableWebWorker) throw "worker mode";
@@ -2701,7 +2914,7 @@
 
         let callCounter = 0
 
-        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'MAIN']
+        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'explorer-p2p', 'MAIN']
 
         const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
 
