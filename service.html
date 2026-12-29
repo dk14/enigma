@@ -3114,8 +3114,6 @@
                 console.error(e)
             }
 
-            console.log(enigmaResult)
-
             complete = undefined
 
             const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
