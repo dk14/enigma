@@ -2594,8 +2594,10 @@
         // ---------- IndexedDB mempool, max 100 ----------
 
        
+    const defaultBroker = 'wss://broker.emqx.io:8084/mqtt'
+    const defaultTOPIC = 'firestarter/v1/offers';
 
-    const startP2P = async () => {
+    const startP2P = async (broker = defaultBroker, TOPIC = defaultTOPIC) => {
          const db = await new Promise((res, rej) => {
             const r = indexedDB.open('firestarter', 1);
             r.onupgradeneeded = () => r.result.createObjectStore('offers', {keyPath: 'id'});
@@ -2660,8 +2662,7 @@
             return [b.length >> 8, b.length & 255, ...b];
         }
 
-        const TOPIC = 'firestarter/v1/offers';
-        const ws = new WebSocket('wss://broker.emqx.io:8084/mqtt', 'mqtt');
+        const ws = new WebSocket(broker, 'mqtt');
         ws.binaryType = 'arraybuffer';
         let buf = new Uint8Array();
 
@@ -2726,6 +2727,8 @@
             }
         };
 
+        await ready
+
         const peerId = crypto.getRandomValues(new Uint8Array(16));
 
         const {bytes, id, pow} = await grindOffer({
@@ -2740,6 +2743,8 @@
         await admit(bytes); // also store own offer locally
 
         console.log("test message submitted to p2p")
+
+        return {publish, admit}
 
     }
 
@@ -2773,6 +2778,8 @@
         const inputLoop = (await input(cfgStart, undefined, "green", 50, "CHECK MNEMONIC"))
 
         const report = await p()
+
+        const peerId = crypto.getRandomValues(new Uint8Array(16));
         
         inputLoop(async (cfg) => {
             report("Checking mnemonic....")
@@ -2797,12 +2804,30 @@
 
             const formatPartialGuess = groupN(6, guess.slice(0, guess.length / 2)).map(gr => gr.join(" ")).join("<br/>")
 
+            const {bytes, id, pow} = await grindOffer({
+                address: new TextEncoder().encode(cfg.bountyAddress.value),
+                mnemonic: new TextEncoder().encode(cfg.mnemonic.value),
+                peerId,
+                expiry: Math.floor(Date.now()/1000) + 86400,
+                datum: new TextEncoder().encode('free form, up to 10KB'),
+            }, 16); // target bits, your choice per offer
+
         
 
             report(`${cfg.bountyAddress.value.length > 0 ? `<pre style='color: cyan'>Bounty check: 
 
-    Bounty submitted to the network. 
-    ID: ${Date.now()}. 
+Bounty submitted to the network. 
+
+Broker: ${defaultBroker}
+Topic: ${defaultTOPIC}
+
+OfferId: 
+
+${id.toHex().slice(0,30)}\\
+${id.toHex().slice(30,60)}
+
+PeerId: 
+${peerId.toHex()}
 
     <a style="color: white" target="_blank" href="https://www.blockchain.com/explorer/addresses/btc/${cfg.bountyAddress.value}"> Check Bounty </a>
             <hr style="color: cyan; margin-inline-start: 0; width: 300px"/><hr style="color: yellow; margin-inline-start: 0; width: 300px"/></pre>` : ''}<pre style='color: yellow'>FastCheck: 
