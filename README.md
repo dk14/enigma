@@ -83,13 +83,13 @@ P.S. No AI was used to write the apps.
 
 -------
 
-Layman explanation:
+Layman explanation of "one-time pad insecurity":
 
 Number 3 appears in nature more often than 198394838854. Shannon, however, assumed same likelihood.
 
 Size of a number is not necessarily important. 300000000, 3232323232 have similar high likelihood of appearance with 3, while 285759 is much less likely. 
 
-What important is how hard is to find a way to create number and how hard is it to create it. 
+What important is how hard is it to find a way to create a number and how hard is it to create it using that found procedure. 
 
 -------
 
