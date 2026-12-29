@@ -39,7 +39,9 @@ Simplicity control (to be improved): from simplest to most complex programs, thu
 General applications:
 - Enigma is algorithm that can generate truly novel algorithms, unlike conventional AI. It can create something completely unpredictable.
 - Can be used to find procedural generators for novel virtual worlds, approximations of real-world, eg in gaming.
-- Can be used in security as True-TRNG.
+- Can be used in security as True-TRNG and/or against imitated throug appearance TRNGs.
+
+> Obvious example of imitated TRNG; taking SHA-256 hash of a counter: looks "random" but easily reproducible. Another example: using hardware (noise is predictable composition of sines and cosines, but appears 'random' after whitening)
 
 Limitations:
 - True semantics of programs are not comprehensible to machines, since machines are limited mechanically. Novel does not mean useful. One has to query Enigma manually and comprehend its IO, to make use of the programs it finds.
