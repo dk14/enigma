@@ -93,7 +93,7 @@ What important is how hard is it to find a way to create a number and how hard i
 
 -------
 
-Interpretation of results:
+Interpretation of results (Enigma benchmarks):
 
 Currently, without simplicity control (naive version, heuristic attempt with chosen hyper-parameters), tested against `crypto.getRandomValues` on MacBook Pro M1. 
 
