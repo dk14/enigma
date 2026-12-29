@@ -1470,6 +1470,8 @@
 <script id="enigma-util">
     //Util
 
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
     const indicies = (arr) => {return arr.map((x, k) => x > 0 ? k : null).filter(x => x !== null)}
 
     async function* pickSubsets(set, n, acc = [], predicate, order = true, nonEmpty = true) {
@@ -1578,7 +1580,7 @@
 
     const areCommutingVariables = (fourVars, matrix) => {
         const res = fourVars.length < 4 || doesCommute(fourVars[0], fourVars[3], matrix) && doesCommute(fourVars[1], fourVars[2], matrix)
-        if (!res) {window.skips++; reportStates()}
+        if (!res) {self.skips++; reportStates()}
         return res
     }
 
@@ -1587,6 +1589,8 @@
 
 </script>
 <script id = "enigma-memoize">
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
     //Memoization
     const memo = {}
 
@@ -1610,14 +1614,14 @@
 
     const makeFnValue = (matrix, coverage) => {matrix, coverage}
 
-    window.hits = 0
+    self.hits = 0
 
-    window.hitsRuntime = 0
+    self.hitsRuntime = 0
 
-    window.skips = 0
+    self.skips = 0
 
     const reportStates = () => {
-        if (render) states(`${window.hits} static hits, memoized: ${memoEqv.size} \n ${window.hitsRuntime} runtime hits, memoized: ${Object.keys(memo).length} \n skips = ${window.skips}`, "pink")
+        if (render) states(`${self.hits} static hits, memoized: ${memoEqv.size} \n ${self.hitsRuntime} runtime hits, memoized: ${Object.keys(memo).length} \n skips = ${self.skips}`, "pink")
     }
 
     const memoizeEnigma = (n, initState, matrix, op, execute, static = false) => {
@@ -1636,13 +1640,13 @@
                 const isEqv = memoEqv.has(eqvKey)
                 memoEqv.add(eqvKey)
 
-                if (isEqv) window.hits++
+                if (isEqv) self.hits++
                 return isEqv
             } else return false
         }
 
         if (memo[key]) {
-            window.hitsRuntime++
+            self.hitsRuntime++
             return [memo[key], false, checkEquivalence(memo[key].state)]
         } else {
             if (Object.keys(memo).length > memoPoolSize) delete memo[Object.keys(memo)[0]]
@@ -1659,20 +1663,20 @@
         }
     }
 
-    window.random = 0n
+    self.random = 0n
 
     const isEquivalent = async (matrix, variable, op) => {
-        window.random++
+        self.random++
         if (memoEqvPoolSize === 0 || variable === matrix.length - 1) return false
         const initState = Array(variable + 1).fill(null).map((v, i) => i === 0 ? 0: undefined)
         const reducedMatrix = extractSubmatrix(matrix, variable)
         const reducedOp = extractSubmatrix(op, variable)
         const execute = (initSt, m, o) => {
-            const isRender = window.render
-            window.render = false
+            const isRender = self.render
+            self.render = false
             const cfg = {n: variable + 1, i: 0, stepBound: executeStepBound, initState: initSt, matrix: m, ops: o, until: (state) => state.slice(0, variable + 1).every(x => x !== undefined)}
-            const result = window.execute(cfg)
-            window.render = isRender
+            const result = self.execute(cfg)
+            self.render = isRender
             return result
         }
         const [result, isNotFound, isEqv] = memoizeEnigma(matrix.length, initState, reducedMatrix, reducedOp, execute, true)
@@ -1683,6 +1687,8 @@
 
 <script id="enigma-generation">
     //Matrix Generation
+
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
                 
     const skipPredicate = (n, extraPredicates, opnum, commutation, spread) => {
         const predicateList = extraPredicates?.predicateListFor(opnum)
@@ -1690,14 +1696,14 @@
         const spreadLimit = opnum === 3 ? (spread?.spreadRecurse ?? n) : (spread?.spreadRegular ?? n) 
         return (vars => {
             const cond = (vars.every(v => (v % skipStep === 0 || skipStep === 1 ) && v < spreadLimit)) && (!predicateList || predicateList.every(p => p(vars)))
-            if (!cond) { window.skips++; reportStates() }
+            if (!cond) { self.skips++; reportStates() }
             return cond
         })
     }
 
     async function* yieldMatricies(vars, recursive, diff, codiff, variable, matrix, ops, extraPredicates, commutation, spread) {
         if (variable === vars.length) { 
-            window.index++
+            self.index++
             matrix[1][0] = 1
             matrix[2][0] = 1
             ops[0][1] = 2
@@ -1738,14 +1744,14 @@
             if (!await isEquivalent(matrix, variable, ops)) {
                 yield* yieldMatricies(vars, recursive, diff, codiff, variable + 1, matrix, ops, extraPredicates, commutation, spread)
             } else {
-                window.skips++; reportStates()
+                self.skips++; reportStates()
             }
         }     
                                    
     }
 
     async function* enumerateMatricies (extraPredicates = undefined) {
-        window.index = 0
+        self.index = 0
         
         const hypercfg = {
             commutation: {
@@ -1790,7 +1796,7 @@
     }
 
     async function* enumerateMatriciesHyper (extraPredicates = undefined) {
-        window.index = 0
+        self.index = 0
 
         let radix = 20
 
@@ -1829,6 +1835,8 @@
 
 </script>
 <script id="enigma-dsl">
+
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
     // ---------------------------------------------------------------------------------------------------
     // DSL
@@ -1946,6 +1954,8 @@
 </script>
 <script id="enigma-machine">
 
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
+
     // ---------------------------------------------------------------------------------------------------
     // Machine
 
@@ -1959,11 +1969,11 @@
         const subMem = take(state, variable + 1)
 
          const execute = (initSt, m, o) => {
-            const isRender = window.render
-            window.render = false
+            const isRender = self.render
+            self.render = false
             const cfg = {n: m.length, i: 0, initState: initSt, matrix: m, ops: o, forMemoize: true, stepBound: executeStepBound}
-            const result = window.execute(cfg)
-            window.render = isRender
+            const result = self.execute(cfg)
+            self.render = isRender
             return result
         }
 
@@ -2111,7 +2121,7 @@
         if (memoized && mem[i] && mem[i] !== memoized) err(`memoization fail! ${mem[i]} !== ${memoized}`)
      }
 
-    window.execute = (cfg, extraAlgebra, kops = 6) => {
+    self.execute = (cfg, extraAlgebra, kops = 6) => {
         const matrix = cfg.matrix
         const n = matrix[0].length
         const mem = cfg.initState ?? matrix[0].map(x => undefined)
@@ -2126,7 +2136,7 @@
         const until = cfg.until
         cfg.until = undefined
 
-        window.steps = 0n
+        self.steps = 0n
         while(true) {
             try {
                 
@@ -2148,19 +2158,21 @@
             
         }
 
-        if (window.render) out(`result=${mem[n - 1]} \n\nsteps=${steps} \n\nmem = ${mem}`, "yellow")
+        if (self.render) out(`result=${mem[n - 1]} \n\nsteps=${steps} \n\nmem = ${mem}`, "yellow")
         
-        if (window.render) opsmat(cfg.ops.map((row, i) => `${("000" + i).slice(-4)}: ${row.map((v, j) => v === 0 ? (matrix[i][j] === 0 ? "" : mapops(v) + j) : mapops(v) + j).map(x => x === " +#0" ? "  =1" : x).join("")} ${row.map((v,j) => matrix[i][j] === 0 ? "----" : "").join("")}-> ${mem[i]}`).join("\n"), "brown")
+        if (self.render) opsmat(cfg.ops.map((row, i) => `${("000" + i).slice(-4)}: ${row.map((v, j) => v === 0 ? (matrix[i][j] === 0 ? "" : mapops(v) + j) : mapops(v) + j).map(x => x === " +#0" ? "  =1" : x).join("")} ${row.map((v,j) => matrix[i][j] === 0 ? "----" : "").join("")}-> ${mem[i]}`).join("\n"), "brown")
         return mem[n - 1]
     }
 </script>
 
 <script id="enigma-enumeration">
+
+    if (!isWorker() && window.enableWebWorker) throw "worker mode";
     // ---------------------------------------------------------------------------------------------------
     // Enumerate
 
-    window.attempts = 0
-    window.paused = false
+    self.attempts = 0
+    self.paused = false
 
     async function* enumerate () {
 
@@ -2170,8 +2182,8 @@
             if (attempts % 2 === 0) await(new Promise(o => setTimeout(() => o(true), 100)))
             if (paused) await(new Promise(o => setInterval(() => {if (!paused) o(true)}, 10)))
 
-            if (window.render) prompt(`program#${cfg.i} ${cfg.n} vars`, "red")
-            if (window.render) showMat(cfg.matrix.join("\n"))
+            if (self.render) prompt(`program#${cfg.i} ${cfg.n} vars`, "red")
+            if (self.render) showMat(cfg.matrix.join("\n"))
             
             
 
@@ -2210,7 +2222,7 @@
                     attempts++
                     
                     if (render) prompt(`program#${cfg.i} ${cfg.n} vars`, "red")
-                    if (window.render) showMat(cfg.matrix.join("\n"))
+                    if (self.render) showMat(cfg.matrix.join("\n"))
 
                     const matrix = cfg.matrix
                     const n = matrix[0].length
@@ -2239,8 +2251,8 @@
 
                     //console.log(matrix)
                     const mapops = (op) => [...[" +#", " _#", " -#", " *#"], ...Array(kops).fill(" f#")][op]
-                    if (window.render) out(`result=${mem[n - 1]} \n\nsteps=${steps} \n\nmem = ${mem}`, "yellow")
-                    if (window.render) opsmat(cfg.ops.map((row, i) => `${("000" + i).slice(-4)}: ${row.map((v, j) => v === 0 ? (matrix[i][j] === 0 ? "" : mapops(v) + j) : mapops(v) + j).map(x => x === " +#0" ? "  =1" : x).join("")} ${row.map((v,j) => matrix[i][j] === 0 ? "----" : "").join("")}-> ${mem[i]}`).join("\n"), "brown")
+                    if (self.render) out(`result=${mem[n - 1]} \n\nsteps=${steps} \n\nmem = ${mem}`, "yellow")
+                    if (self.render) opsmat(cfg.ops.map((row, i) => `${("000" + i).slice(-4)}: ${row.map((v, j) => v === 0 ? (matrix[i][j] === 0 ? "" : mapops(v) + j) : mapops(v) + j).map(x => x === " +#0" ? "  =1" : x).join("")} ${row.map((v,j) => matrix[i][j] === 0 ? "----" : "").join("")}-> ${mem[i]}`).join("\n"), "brown")
                     done.push(job)
                     yield [job.mem[n - 1], cfg]
                 }
@@ -2254,12 +2266,16 @@
 
     const enumerateParUntil = async (predicate, poolSize = 100) => {
         for await ([result, cfg] of enumeratePar(poolSize)){
-            if (predicate(result)) return [result, cfg]
+            const b = predicate(result)
+            if (b === undefined) return [undefined, cfg]
+            if (b) return [result, cfg]
         }
     }
 
 </script>
 <script id="enigma-tests">
+
+      if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
     (async () => { 
         const testAddSub = () => {
@@ -2354,6 +2370,7 @@
             if (render) g(x) // * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x* x * x * x * x * x * x * x * x * x)
             return  x % max === candidate //|| x > 900
         })
+
     })()
 
     //TODO simplicity control. Per optype: spread, precision (in range of spread). Two commutation scores (regular and recurse), two complexity scores
@@ -2888,7 +2905,7 @@
 
     }    
 
-    async function* take(source, n) {
+    async function* takeAsync(source, n) {
         if (n <= 0) return;
         let i = 0;
         for await (const x of source) {
@@ -2903,7 +2920,14 @@
     
     if (!isWorker() && window.enableWebWorker) throw "worker mode";
 
+    
+
     const start = async () => {
+        if (isWorker()) {
+            await awaitWorkerFramework
+            self.initialRegistrations = true
+            await self.pageReady
+        }
         //------------------------ UI loop--------------------------------
 
 
@@ -2957,16 +2981,142 @@
                 }
 
             }
-            
 
-            await new Promise(c => {
+            const partialReveal = cfg.mnemonic.value.split(" ").filter(x => wordlist.includes(x))
+            
+            let enigmaResult = undefined
+
+            function pack11(values) {
+                const out = new Uint8Array(Math.ceil(values.length * 11 / 8));
+                let acc = 0, accBits = 0, i = 0;
+
+                for (const v of values) {
+                    if (!Number.isInteger(v) || v < 0 || v > 2047)
+                    throw new RangeError('not 11-bit: ' + v);
+
+                    acc = (acc << 11) | v;
+                    accBits += 11;
+
+                    while (accBits >= 8) {
+                    accBits -= 8;
+                    out[i++] = (acc >> accBits) & 0xff;
+                    }
+                    acc &= (1 << accBits) - 1; // keep only leftover bits
+                }
+
+                if (accBits > 0) out[i] = acc << (8 - accBits); // pad last byte
+                return out;
+            }
+
+            function unpack11(bytes, count) {
+                const out = new Array(count);
+                let acc = 0, accBits = 0, i = 0;
+
+                for (let n = 0; n < count; n++) {
+                    while (accBits < 11) {
+                    if (i >= bytes.length) throw new RangeError('not enough bytes');
+                    acc = (acc << 8) | bytes[i++];
+                    accBits += 8;
+                    }
+                    accBits -= 11;
+                    out[n] = (acc >> accBits) & 0x7ff;
+                    acc &= (1 << accBits) - 1;
+                }
+                return out;
+            }
+
+            function bigintToBytes(n, length) {
+                if (n < 0n) throw new RangeError('negative');
+                if (n === 0n) return new Uint8Array(length ?? 1);
+
+                let hex = n.toString(16);
+                if (hex.length % 2) hex = '0' + hex;
+
+                const bytes = new Uint8Array(hex.length / 2);
+                for (let i = 0; i < bytes.length; i++)
+                    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+
+                if (length === undefined) return bytes;
+                if (bytes.length > length) throw new RangeError('does not fit');
+                const out = new Uint8Array(length); // left-pad with zeros
+                out.set(bytes, length - bytes.length);
+                return out;
+            }
+
+            function isBitPrefix(prefix, prefixWords, full) {
+                const bits = prefixWords * 11;
+                const wholeBytes = Math.floor(bits / 8);
+                const remBits = bits % 8;
+
+                if (full.length * 8 < bits) return false;
+                if (prefix.length < wholeBytes + (remBits ? 1 : 0)) return false;
+
+                for (let i = 0; i < wholeBytes; i++) {
+                    if (prefix[i] !== full[i]) return false;
+                }
+
+                if (remBits === 0) return true;
+
+                const mask = (0xff << (8 - remBits)) & 0xff;
+                return (prefix[wholeBytes] & mask) === (full[wholeBytes] & mask);
+            }
+
+            function tracked(p) {
+                const t = {done: false, value: undefined, error: undefined, promise: null};
+                t.promise = p.then(
+                    v => { t.done = true; t.value = v; return v; },
+                    e => { t.done = true; t.error = e; throw e; }
+                );
+                return t;
+            }
+
+           const awaitTimeout = new Promise(c => {
                 complete = c
                 setTimeout(c, 5000)
             })
 
-            complete = undefined
+            const trackTime = tracked(awaitTimeout)
 
-            const partialReveal = cfg.mnemonic.value.split(" ").filter(x => wordlist.includes(x))
+            const awaitEnigma = async () => {
+
+                console.log("AWAIT ENIGMA...")
+                const [res, cfg] = await enumerateParUntil((number) => {
+                    console.log("RETURN UNDEFINED")
+                    return undefined
+
+
+                    try {
+
+                        if (trackTime.done) return undefined
+
+                        const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 16)
+                        const guess = bigintToBytes(x)
+
+                        return guess.length > 16 && isBitPrefix(packed, partialReveal.length, guess)
+                    } catch (e) {
+                        console.error(e)
+                    }
+                })
+
+                console.log("AWAIT ENIGMA FINISHED")
+
+                if (res) {
+                    enigmaResult = unpack11(bigintToBytes(res).slice(0, 16)).map(x => wordlist[x])
+                }
+                
+            }
+
+            //awaitEnigma()
+
+            try {
+                await Promise.race([awaitTimeout])
+            } catch (e) {
+                console.error(e)
+            }
+
+            console.log(enigmaResult)
+
+            complete = undefined
 
             const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
 
@@ -3001,7 +3151,7 @@
                     try {
                         const offers = p2p.streamOffersDecoded()
 
-                        for await (offer of take(offers, 5)) {
+                        for await (offer of takeAsync(offers, 5)) {
                             bounties.push(offer)
                         }
 
@@ -3057,6 +3207,7 @@ ${bounties.map(b => "mnemonic: " + b.mnemonic + "</br>address: " + b.address + "
         footer(`<a style= "color: white" href="https://doomsdayexplorer.online/">&#xA9 Doomsday Explorer, 2026</a> <br/><br/>  <a href='https://github.com/dk14/enigma' target='_blank' style='color:white'>[GITHUB]</a>  <a href='https://www.paypal.com/ncp/payment/BJYMUTH3YXUV6' target='_blank' style='color:white'>[DONATE WITH CREDIT CARD]</a> `)
 
         firsRun = false
+        
 
     }
 
@@ -3148,7 +3299,8 @@ ${bounties.map(b => "mnemonic: " + b.mnemonic + "</br>address: " + b.address + "
 
         let callCounter = 0
 
-        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'explorer-p2p', 'MAIN']
+        const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'explorer-p2p', 
+        'enigma-util', 'enigma-memoize', 'enigma-generation', 'enigma-dsl', 'enigma-machine', 'enigma-enumeration', 'MAIN']
 
         const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
 
