@@ -166,7 +166,7 @@
             div.style.width = "100 px"
 
             const btn = document.createElement('btn')
-            btn.textContent = btntext
+            btn.innerHTML = `<strong>${btntext}</strong>`
             
             btn.style.display = 'block'
             btn.style.backgroundColor = 'rgba(0,0,0,0.1)'
@@ -175,9 +175,9 @@
             btn.style.outline = 'none'
             btn.style.textAlign = 'center'
             btn.style.margin = "10px"
-            btn.style.marginTop = "20px"
+            btn.style.marginTop = "25px"
             btn.style.marginRight = "90%"
-            btn.style.padding = "2px"
+            btn.style.padding = "3px"
             btn.style.filter = 'brightness(2)'
             btn.style.cursor = "pointer"
 
@@ -191,7 +191,7 @@
             //--------------
 
             const btn2 = document.createElement('btn')
-            btn2.textContent = btn2text
+            btn2.innerHTML = `<strong>${btn2text}</strong>`
             
             btn2.style.display = 'none'
             btn2.style.filter = 'brightness(2)'
@@ -205,9 +205,9 @@
             btn2.style.cursor = "pointer"
           
             btn2.style.margin = "10px"
-            btn2.style.marginTop = "20px"
+            btn2.style.marginTop = "25px"
             btn2.style.marginRight = "90%"
-            btn2.style.padding = "2px"
+            btn2.style.padding = "3px"
 
             div.appendChild(btn2)
 
