@@ -2,6 +2,10 @@
 >
 > **Non-authorized use, modification and replication will be actually prosecuted. Free use of this software for audit of valuable private keys and pre-images (even in weakened form) is NOT authorized: there will be paid [service](https://enigma.doomsdayexplorer.online/service) for that. And, software that allows full 'on my machine' efficient break of 'secure asymmetric cryptography algorithms' and 'rng predictors' won't be published or used in 'doomsday project'.**
 
+> Demo app of [front-end for Enigma](https://enigma.doomsdayexplorer.online/service):
+>
+> <img src="./service.png" width="200px"></img>
+
 > Note: demos here are real, it is not AI, real humans writing it, AI cannot - it only convinces you it can code and hack if you naive sci-fi follower - then throws code (that was written 100s times before) at you and tells you it does what you want - when it does not do what you need. Feel free to audit this repo, if you yourself actually need the tooling. And, dear reader, please pay attention, eg complexity is estimated from benchmarks by looking how fast steps/ticks grow when input or some parameter grows, you have to spend time to understand the meaning of the benchmarks (what grows how, how it is different from eg brute-forcing etc). I might not have time to type every detail, since I am less interested in explaining than you understanding.
 >
 > I am least interested explaining to those who learn from AI. AI is a type of information retrieval system, but same as SQL - it only gives you data. You gotta have your own common sense, coming from real-world experience, to extract information from data. Imaginary friend cannot code (a solution for real problem), 'Carlos'.
