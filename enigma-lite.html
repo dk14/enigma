@@ -127,19 +127,19 @@
         const computeWithoutLoop = () => {
             curmem[curIndex] = value
             curcountmem[curIndex] = 0n
-            return {...st, info: 'computeWithoutLoop'}
+            return {...st, info: `computeWithoutLoop: $${curIndex}`}
         }
 
         const doNotComputeAndReturnZero = () => {
             curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
             curcountmem[curIndex] = 0n
-            return {...st, info: 'doNotComputeAndReturnZero'}
+            return {...st, info: `doNotComputeAndReturnZero: $${curIndex}`}
         }
 
         const enterInnerLopp = () => {
             accMem[curIndex] = [...curmem]
             counterMem[curIndex] = [...curcountmem]
-            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp`}
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}`}
             return newSt
         }
 
@@ -161,7 +161,7 @@
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1)
             }
-            return {...st, prevCounter: counter, info: `continueCurrentLoop`}
+            return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}`}
         }
 
         const returnToOuterLoop = () => {
@@ -203,6 +203,7 @@
         while (frame && (++frameCount < frameLimit || frameLimit === -1)) {
             try {
                 frame = step({st: frame})
+                console.log(frame)
             } catch (e) {
                 console.log(frame)
                 throw e
@@ -334,7 +335,6 @@
         introCounterAcc({where: j, from: one()})
 
         for(let i of valsPrepared) {
-            console.log(j)
             introAddend({where: j, from: i })
         }
         return j
