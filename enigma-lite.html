@@ -81,7 +81,7 @@
         const curcountmem = counterMem[cursor]
         const N = curmem.length
 
-        if (curcountmem[N] === 0n && st.cursor === 0) {
+        if (curcountmem[N - 1] === 0n && st.cursor === 0) {
             return undefined
         }
 
@@ -102,19 +102,19 @@
 
         const computeWithoutLoop = () => {
             curmem[curIndex] = value
-            curcountmem[curIndex] = counter
-            return st
+            curcountmem[curIndex] = 0n
+            return {...st, info: 'computeWithoutLoop'}
         }
 
         const doNotComputeAndReturnZero = () => {
             curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
-            return st
+            return {...st, info: 'doNotComputeAndReturnZero'}
         }
 
         const enterInnerLopp = () => {
             accMem[curIndex] = [...curmem]
             counterMem[curIndex] = [...curcountmem]
-            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter}
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp`}
             return newSt
         }
 
@@ -136,7 +136,7 @@
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1)
             }
-            return {...st, prevCounter: counter}
+            return {...st, prevCounter: counter, info: `continueCurrentLoop`}
         }
 
         const returnToOuterLoop = () => {
@@ -162,6 +162,22 @@
         } else {
             return doNotComputeAndReturnZero()
         }
+    }
+
+    const initialSt = {cursor: 0}
+
+    const execute = async (frameLimit = 1000) => {
+        let frame = initialSt
+        let frameCount = 0
+
+        await new Promise(c => c())
+        if (globalEnigmaCtx.interrupt) throw "interrupted"
+
+        while (frame && (++frameCount < frameLimit || frameLimit === -1)) {
+            frame = step({st: frame})
+        }
+
+        return globalEnigmaCtx.mem.accMem[globalEnigmaCtx.N - 1]
     }
 
 
