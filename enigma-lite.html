@@ -30,6 +30,40 @@
 
 </script>
 
+
+<script id="enigma-context">
+    let globalEnigmaCtx = undefined
+
+    const ackuireEnigmaCtx = (N = 1) => {
+        if (!globalEnigmaCtx) {
+            globalEnigmaCtx = {
+                N: 0,
+                cfg: {
+                    accPlus: Array(N).map(_ => Array(N).fill(0)), 
+                    accMinus: Array(N).map(_ => Array(N).fill(0)), 
+                    counterPlus: Array(N).map(_ => Array(N).fill(0)), 
+                    counterMinus: Array(N).map(_ => Array(N).fill(0))
+                },
+                mem: {
+                    accMem: Array(N).map(_ => Array(N).fill(0)), 
+                    counterMem: Array(N).map(_ => Array(N).fill(0))
+                },
+                memo: {},
+                coverage: {
+                    zeroCovered: Array(N).fill(false),
+                    oneCovered: Array(N).fill(false)
+                }
+            }
+        } else throw "ctx not relased"
+    }
+
+    const releaseEnigmaCtx = (ctx) => {
+        if (ctx === globalEnigmaCtx) globalEnigmaCtx = undefined
+        else throw "wrong context!s"
+    }
+
+</script>
+
 <script id="enigma-machine">
 
     const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x !== undefined)
@@ -42,7 +76,7 @@
 
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
-    const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}}, st: {cursor, prevSt, prevCounter}}) => {
+    const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
         const curmem = mem[cursor]
         const curcountmem = counterMem[cursor]
         const N = curmem.length
@@ -130,38 +164,6 @@
         }
     }
 
-
-</script>
-<script id="enigma-context">
-    let globalEnigmaCtx = undefined
-
-    const ackuireEnigmaCtx = (N = 1) => {
-        if (!globalEnigmaCtx) {
-            globalEnigmaCtx = {
-                N: 0,
-                cfg: {
-                    accPlus: Array(N).map(_ => Array(N).fill(0)), 
-                    accMinus: Array(N).map(_ => Array(N).fill(0)), 
-                    counterPlus: Array(N).map(_ => Array(N).fill(0)), 
-                    counterMinus: Array(N).map(_ => Array(N).fill(0))
-                },
-                mem: {
-                    accMem: Array(N).map(_ => Array(N).fill(0)), 
-                    counterMem: Array(N).map(_ => Array(N).fill(0))
-                },
-                memo: {},
-                coverage: {
-                    zeroCovered: Array(N).fill(false),
-                    oneCovered: Array(N).fill(false)
-                }
-            }
-        } else throw "ctx not relased"
-    }
-
-    const releaseEnigmaCtx = (ctx) => {
-        if (ctx === globalEnigmaCtx) globalEnigmaCtx = undefined
-        else throw "wrong context!s"
-    }
 
 </script>
 <script id="enigma-dsl">
