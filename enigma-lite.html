@@ -15,7 +15,7 @@
         document.body.appendChild(pre)
         return (text, color = "green") => {
             pre.style.color = color
-            pre.textContent = text + "\n"
+            pre.innerHTML = text + "\n"
         }
     }
 </script>
@@ -589,14 +589,14 @@
         const counterMinus = globalEnigmaCtx.cfg.counterMinus
 
         const render = (val, matrix, isCounter) => {
-            if (val === one()) return '1'
+            if (val === one()) return "<span style='color:lightgreen'>1</span>"
 
             let consts = undefined
             if (isCounter && constants.counterConstants[val] !== undefined) consts = constants.counterConstants[val]
             if (!isCounter && constants.accConstants[val] !== undefined) consts = constants.accConstants[val]
 
             const loopVars = matrix.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined)
-            return`$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}${consts ? '(=' + consts + ')': ''}`
+            return`<span style='color:lightgreen'>$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}${consts ? '(=' + consts + ')': ''}</span>`
         }
 
         const tab = Array(nesting * 4).fill(' ').join('')
@@ -605,14 +605,14 @@
         const minuses = indexOrAcc(accMinus[val]).map(x => render(x, accMinus, false))
 
         
-        const exp = `${pluses.join("+")}${minuses.length === 0 ? '' : '-' + minuses.join('-')}`
+        const exp = `${pluses.join("<span style='color: pink'> + </span>")}${minuses.length === 0 ? '' : "<span style='color: pink'> - </span>" + minuses.join("<span style='color: pink'> - </span>")}`
 
         const plusesCounter = indexOrAcc(counterPlus[val]).map(x => render(x, counterPlus, true))
         const minusesCounter = indexOrAcc(counterMinus[val]).map(x => render(x, counterMinus, true))
 
-        const expCounter = `${plusesCounter.join("+")}${minusesCounter.length === 0 ? '' : '-' + minusesCounter.join('-')}`
+        const expCounter = `${plusesCounter.join("<span style='color: pink'> + </span>")}${minusesCounter.length === 0 ? '' : "<span style='color: pink'> - </span>" + minusesCounter.join("<span style='color: pink'> - </span>")}`
 
-        const current = `${tab}$${val} = ${exp} while ${expCounter}`
+        const current = `${tab}<span style='color: pink'>$${val} = </span>${exp} <span style='color: red'>while</span> ${expCounter}`
 
         const deps = new Set([...index(accPlus[val]), ...index(accMinus[val]), ...index(counterPlus[val]), ...index(counterMinus[val])])
 
@@ -620,7 +620,7 @@
 
         const renderDeps = [...deps].map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
 
-        return `${current}\n${tab}  where:\n${renderDeps}`
+        return `${current}\n${tab}  <span style='color: cyan'>where:</span>\n${renderDeps}`
     }
 
     const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
