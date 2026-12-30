@@ -40,7 +40,7 @@
 
     const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b)
 
-    const setLoopPoints = (row, mem, value) => loopPointIndex(row).forEach(i => mem[i] = value)
+    const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}}, st: {cursor, prevSt, prevCounter}}) => {
         const curmem = mem[cursor]
@@ -87,16 +87,18 @@
         const continueCurrentLoop = () => {
             const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => val === undefined && counterPlus[curIndex][j] === undefined)
 
-            setLoopPoints(accPlus[curIndex], curmem, value)
+            setAll(loopPointIndex(accPlus[curIndex]), curmem, value)
 
-            if (checkNoFullOverlap) setLoopPoints(accPlus[curIndex], curcountmem, value)
+            if (checkNoFullOverlap) setAll(loopPointIndex(accPlus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined), curcountmem, value)
 
+
+            const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined) : []
             if (prevCounter > counter) {
-                setLoopPoints(counterPlus[curIndex], curcountmem, counter)
-                if (checkNoFullOverlap) setLoopPoints(counterPlus[curIndex], curmem, counter)
+                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, counter)
+                setAll(counterIndexComplementary, curmem, counter)
             } else {
-                setLoopPoints(counterPlus[curIndex], curcountmem, prevResult.counter - 1)
-                if (checkNoFullOverlap) setLoopPoints(counterPlus[curIndex], curmem, prevResult.counter - 1)
+                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1)
+                setAll(counterIndexComplementary, curmem, prevCounter - 1)
             }
             return {...st, prevCounter: counter}
         }
