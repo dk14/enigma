@@ -39,14 +39,14 @@
             globalEnigmaCtx = {
                 N: 0,
                 cfg: {
-                    accPlus: Array(N).map(_ => Array(N).fill(0)), 
-                    accMinus: Array(N).map(_ => Array(N).fill(0)), 
-                    counterPlus: Array(N).map(_ => Array(N).fill(0)), 
-                    counterMinus: Array(N).map(_ => Array(N).fill(0))
+                    accPlus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    accMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    counterPlus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    counterMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0))
                 },
                 mem: {
-                    accMem: Array(N).map(_ => Array(N).fill(0)), 
-                    counterMem: Array(N).map(_ => Array(N).fill(0))
+                    accMem: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    counterMem: Array(N).fill(undefined).map(_ => Array(N).fill(0))
                 },
                 memo: {},
                 coverage: {
@@ -55,8 +55,8 @@
                 }
             }
 
-            globalEnigmaCtx.mem.accMem[0] = 1n
-            globalEnigmaCtx.mem.counterMem[0] = 1n
+            globalEnigmaCtx.mem.accMem[0] = [1n]
+            globalEnigmaCtx.mem.counterMem[0] = [1n]
         } else throw "ctx not relased"
     }
 
@@ -284,6 +284,7 @@
     const sum = (...vals) => summation(vals)
 
     const summation = (vals, where = undefined) => {
+        console.log(globalEnigmaCtx)
         const j = where ?? (vals.find(val => isSimpleAddend(val)) ?? val())
 
         introCounterAcc({where: j, from: one()})
@@ -486,6 +487,7 @@
         const res = await execute()
         console.log(res)
     }
+    runTests()
 
 </script>
 <script id="enigma-program-enumeration">
