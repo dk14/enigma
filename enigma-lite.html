@@ -89,10 +89,12 @@
 
             setAll(loopPointIndex(accPlus[curIndex]), curmem, value)
 
-            if (checkNoFullOverlap) setAll(loopPointIndex(accPlus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined), curcountmem, value)
-
+            const accIndexComplementary = checkNoFullOverlap ? loopPointIndex(accPlus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined) : []
+            
+            setAll(accIndexComplementary, curcountmem, value)
 
             const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined) : []
+            
             if (prevCounter > counter) {
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
