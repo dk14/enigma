@@ -66,12 +66,23 @@
 
         if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
 
-        const returnToOuterLoop = () => {
-            accMem[curIndex] = Array(N)
-            counterMem[curIndex] = Array(N)
-            accMem[prevSt.cursor] = value
-            counterMem[prevSt.cursor] = 0
-            return prevSt
+
+        const computeWithoutLoop = () => {
+            curmem[curIndex] = value
+            curcountmem[curIndex] = counter
+            return st
+        }
+
+        const doNotComputeAndReturnZero = () => {
+            curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
+            return st
+        }
+
+        const enterInnerLopp = () => {
+            accMem[curIndex] = [...curmem]
+            counterMem[curIndex] = [...curcountmem]
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter}
+            return newSt
         }
 
         const continueCurrentLoop = () => {
@@ -85,22 +96,12 @@
             return {...st, prevCounter: counter}
         }
 
-        const computeWithoutLoop = () => {
-            curmem[curIndex] = value
-            curcountmem[curIndex] = counter
-            return st
-        }
-
-        const enterInnerLopp = () => {
-            accMem[curIndex] = [...curmem]
-            counterMem[curIndex] = [...curcountmem]
-            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter}
-            return newSt
-        }
-
-        const doNotComputeAndReturnZero = () => {
-            curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
-            return st
+        const returnToOuterLoop = () => {
+            accMem[curIndex] = Array(N)
+            counterMem[curIndex] = Array(N)
+            accMem[prevSt.cursor] = value
+            counterMem[prevSt.cursor] = 0
+            return prevSt
         }
 
         if (cursor === curIndex) {
