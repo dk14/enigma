@@ -596,7 +596,7 @@
             if (!isCounter && constants.accConstants[val] !== undefined) consts = constants.accConstants[val]
 
             const loopVars = matrix.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined)
-            return`<span style='color:lightgreen'>$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}${consts ? '(=' + consts + ')': ''}</span>`
+            return`<span style='color:lightgreen'>$${val}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${loopVars.map(x => '$' + x).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
         }
 
         const tab = Array(nesting * 4).fill(' ').join('')
