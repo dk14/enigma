@@ -448,7 +448,7 @@
 
         const renderDeps = [...deps].map(dep => `$${dep} = ${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
 
-        return `${current}\n  where:\n`
+        return `${current}\n  where:\n${renderDeps}`
     }
     
 
