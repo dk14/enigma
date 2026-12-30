@@ -85,14 +85,18 @@
         }
 
         const continueCurrentLoop = () => {
+            const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => val === undefined && counterPlus[curIndex][j] === undefined)
+
             setLoopPoints(accPlus[curIndex], curmem, value)
+
+            if (checkNoFullOverlap) setLoopPoints(accPlus[curIndex], curcountmem, value)
 
             if (prevCounter > counter) {
                 setLoopPoints(counterPlus[curIndex], curcountmem, counter)
-                setLoopPoints(counterPlus[curIndex], curmem, counter)
+                if (checkNoFullOverlap) setLoopPoints(counterPlus[curIndex], curmem, counter)
             } else {
                 setLoopPoints(counterPlus[curIndex], curcountmem, prevResult.counter - 1)
-                setLoopPoints(counterPlus[curIndex], curmem, prevResult.counter - 1)
+                if (checkNoFullOverlap) setLoopPoints(counterPlus[curIndex], curmem, prevResult.counter - 1)
             }
             return {...st, prevCounter: counter}
         }
