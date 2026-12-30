@@ -347,7 +347,7 @@
     }
 
     const diff = (minuend, subtrahend, where = undefined) => {
-        if (!where && isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
+        if (!where && minuend > subtrahend && isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
             introSubtrahend({where: minuend, from: subtrahend})
             return minuend
         } else {
@@ -542,7 +542,20 @@
 
 
                 const res = await execute()
-                cmpAssert(res, 3n)
+                cmpAssert(res, 2n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = one()
+                const b = one()
+                const c = diff(sum(a, a), sum(b, b))
+
+                const res = await execute()
+                cmpAssert(res, 0n)
 
                 releaseEnigmaCtx(ctx)
 
