@@ -74,6 +74,8 @@
 
     const indexOrAcc = (row) => index(row).length === 0 ? row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined) : index(row)
 
+    const indexAndAcc = (row) => row.map((x,i) => x !== 0 ? i : undefined).filter(x => x !== undefined)
+
     const loopPointIndex = (row, nrow) => 
         [...row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined),
         ...nrow.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)]
@@ -98,6 +100,24 @@
         validateMatrix(globalEnigmaCtx.cfg.accMinus)
         validateMatrix(globalEnigmaCtx.cfg.counterPlus)
         validateMatrix(globalEnigmaCtx.cfg.accMinus)
+    }
+
+    const allDeps = (v) => {
+        const seen = new Set([v])
+        const c = globalEnigmaCtx.cfg
+
+        const getfront = (v) => [
+            ...indexAndAcc(c.accPlus[v]), 
+            ...indexAndAcc(c.accMinus[v]), 
+            ...indexAndAcc(c.counterPlus[v]), 
+            ...indexAndAcc(c.counterMinus[v])]
+
+        let front = getfront(v)
+
+        while (!front.every(v => seen.has(v)) && front.length > 0) {
+            front = front.map(v => getfront(v)).flat()
+        }
+        return seen
     }
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
@@ -150,27 +170,35 @@
         }
 
         const continueCurrentLoop = () => {
-            curmem = accMem[cursor] =  Array(N).fill(undefined)
-            curcountmem = counterMem[cursor] = Array(N).fill(undefined)
+            const accLoopPoints = loopPointIndex(accPlus[curIndex], accMinus[curIndex])
+            const counterLoopPoints = loopPointIndex(counterPlus[curIndex], counterMinus[curIndex])
+
+            const filters = (x, i) => {
+                const deps = allDeps(i)
+                return accLoopPoints.some(p => deps.has(p)) ? undefined : x
+            }
+
+            curmem = accMem[cursor] = accMem[cursor].map(filters)
+            curcountmem = counterMem[cursor] = counterMem[cursor].map(filters)
             curmem[0] = 1n
             curcountmem[0] = 1n
 
             const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => (val === undefined || accMinus[j] === undefined) && (counterPlus[curIndex][j] === undefined || counterMinus[curIndex][j]))
 
-            setAll(loopPointIndex(accPlus[curIndex], accMinus[curIndex]), curmem, value)
+            setAll(accLoopPoints, curmem, value)
 
-            const accIndexComplementary = checkNoFullOverlap ? loopPointIndex(accPlus[curIndex], accMinus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined && counterMinus[curIndex][j] !== undefined) : []
+            const accIndexComplementary = checkNoFullOverlap ? accLoopPoints.filter(j => counterPlus[curIndex][j] !== undefined && counterMinus[curIndex][j] !== undefined) : []
             
             setAll(accIndexComplementary, curcountmem, value) //partial overlap - access to initial state of a counter from acc and vice versa
 
-            const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined  && counterMinus[curIndex][j] !== undefined) : []
+            const counterIndexComplementary = checkNoFullOverlap ? counterLoopPoints.filter(j => accPlus[curIndex][j] !== undefined  && counterMinus[curIndex][j] !== undefined) : []
 
             if (counter < prevCounter) { 
-                setAll(loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]), curcountmem, counter)
+                setAll(counterLoopPoints, curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
                 return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             } else {
-                setAll(loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]), curcountmem, prevCounter - 1n)
+                setAll(counterLoopPoints, curcountmem, prevCounter - 1n)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1n)
                 return {...st, prevCounter: counter - 1n, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             }
@@ -441,7 +469,7 @@
     const timesCA = (k, acc, accF) => {
         const kVal = capture(k)
         const _acc = capture(acc)
-        const looper = accF(_acc)
+        let looper = accF(_acc)
 
         if (isSimpleAddend(looper)) {
             turnOffSimpleAddend(looper)
@@ -587,6 +615,8 @@
     }
 
     const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
+
+    const exp = (a, b) => timesCA(b, a, acc => mul(acc, a))
     
     
 
@@ -645,6 +675,19 @@
                 const a = label(constant(3n), "a")
                 const b = label(constant(4n), "b")
                 const c = label(mul(a, b), "c")
+
+                const res = await execute()
+                cmpAssert(res, 12n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = label(constant(2n), "a")
+                const b = label(constant(3n), "b")
+                const c = label(exp(a, b), "c")
 
                 const res = await execute()
                 cmpAssert(res, 12n)
