@@ -580,6 +580,7 @@
         return val
     }
 
+    //todo reflect semantics of loop-points
     const show = (val = undefined, nesting = 0, constants = listConstants(), shownDeps = new Set()) => {
         if (val === undefined) val = globalEnigmaCtx.N - 1
 
