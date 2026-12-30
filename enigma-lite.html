@@ -297,20 +297,21 @@
 
     const times = (k, acc, accF) => {
        const looper = accF(acc)
-
        const kVal = constantCounter(k)
-       diffCounter(kVal, one())
+       diffCounter(kVal, one(), looper)
        introAcc({where: looper, from: acc})
        introCounterAcc({where: looper, from: kVal})
-       return 
+       return looper
     }
 
     const timesCapture = (k, acc, accF) => {
+        const looper = accF(acc)
        const kVal = constantCounter(k)
-       const looper = diffCounter(kVal, one())
+       diffCounter(kVal, one(), looper)
        introAcc({where: looper, from: acc})
        introCounterAcc({where: looper, from: kVal})
        introAcc({where: looper, from: kVal})
+       return looper
     }
 
     
