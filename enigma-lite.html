@@ -34,13 +34,13 @@
 
     const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x !== undefined)
 
+    const loopPointIndex = (row) => row.map((x,i) => x === undefined ? i : undefined).filter(x !== undefined)
+
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
 
     const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b)
 
-    const column = (matrix, index, N) => matrix.map((row) => row[N - index])
-
-    const setLoopPoints = (index, matrix, mem, N, value) => index(column(matrix).reverse().slice(0, index)).forEach(i => mem[i] = value)
+    const setLoopPoints = (row, mem, value) => loopPointIndex(row).forEach(i => mem[i] = value)
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}}, st: {cursor, prevSt, prevCounter}}) => {
         const curmem = mem[cursor]
@@ -85,14 +85,14 @@
         }
 
         const continueCurrentLoop = () => {
-            setLoopPoints(curIndex, accPlus, curmem, N, value)
+            setLoopPoints(accPlus[curIndex], curmem, value)
 
             if (prevCounter > counter) {
-                setLoopPoints(curIndex, counterPlus, curcountmem, N, counter)
-                setLoopPoints(curIndex, counterPlus, curmem, N, counter)
+                setLoopPoints(counterPlus[curIndex], curcountmem, counter)
+                setLoopPoints(counterPlus[curIndex], curmem, counter)
             } else {
-                setLoopPoints(curIndex, counterPlus, curcountmem, N, prevResult.counter - 1)
-                setLoopPoints(curIndex, counterPlus, curmem, N, prevResult.counter - 1)
+                setLoopPoints(counterPlus[curIndex], curcountmem, prevResult.counter - 1)
+                setLoopPoints(counterPlus[curIndex], curmem, prevResult.counter - 1)
             }
             return {...st, prevCounter: counter}
         }
@@ -127,10 +127,10 @@
 <script id="enigma-context">
     let globalEnigmaCtx = undefined
 
-    const ackuireEnigmaCtx = (N) => {
+    const ackuireEnigmaCtx = (N = 1) => {
         if (!globalEnigmaCtx) {
             globalEnigmaCtx = {
-                varcounter: 0,
+                N: 0,
                 cfg: {
                     accPlus: Array(N).map(_ => Array(N).fill(0)), 
                     accMinus: Array(N).map(_ => Array(N).fill(0)), 
@@ -143,8 +143,8 @@
                 },
                 memo: {},
                 coverage: {
-                    zeroCovered: Array(N),
-                    oneCovered: Array(N)
+                    zeroCovered: Array(N).fill(false),
+                    oneCovered: Array(N).fill(false)
                 }
             }
         } else throw "ctx not relased"
@@ -158,20 +158,120 @@
 </script>
 <script id="enigma-dsl">
 
+    const introAcc = ({where, from}) => {
+         globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+    }
+
+    const hasAcc = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === undefined
+
+    const introCounterAcc = ({where, from}) => {
+        globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+    }
+    
+    const hasCounterAcc = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === undefined
+    
+    const introAddend = ({where, from}) => {
+        globalEnigmaCtx.cfg.accPlus[where][from] = 1
+    }
+
+    const hasAdddend = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === 1
+
+    const listAdddends = (where) => index(globalEnigmaCtx.cfg.accPlus[where])
+
+    const introCounterAddend = ({where, from}) => {
+        globalEnigmaCtx.cfg.counterPlus[where][from] = 1
+    }
+
+    const hasCounterAddend = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === 1
+    
+    const introSubtrahend = ({where, from}) => {
+        globalEnigmaCtx.cfg.accMinus[where][from] = 1
+    }
+
+    const hasSubtrahend = ({where, from}) => globalEnigmaCtx.cfg.accMinus[where][from] === 1
+
+    const listSubtrahends = (where) => index(globalEnigmaCtx.cfg.accMinus[where])
+    
+    const introCounterSubtrahend = ({where, from}) => {
+        globalEnigmaCtx.cfg.counterMinus[where][from] = 1
+    }
+
+    const hasCounterSubtrahend = ({where, from}) => globalEnigmaCtx.cfg.counterMinus[where][from] = 1
+
+    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined
+
     const one = () => 0
 
-    const constant = (x) => sum(Array(x).fill(one()))
+    const constant = (k) => selfsum(one(), k)
 
-    const capture = (variable) => sum(variable)
+    const capture = (variable) => {
+        const j = val()
+        introCounterAcc({where: j, from: one()})
+        introAcc({where: j, from: one()})
+        return j
+    }
+
+    const selfsum = (val, k) => {
+        if (k === 0n) return zero()
+        if (k === 1n) return val
+        
+        const k2 = k / 2n
+        const k2mod = k % 2n
+
+        const sum = val()
+        introAddend({where: sum, from: selfsum(val, k2)})
+        introAddend({where: sum, from: selfsum(val, k2)})
+        if (k2mod === 1) introAddend({where: sum, from: val})
+        return sum
+    }
 
     const sum = (...vals) => {
-        globalEnigmaCtx.cfg.counterPlus[one()] = 1
-        for(i of vals) {
-            globalEnigmaCtx.cfg.accPlus[i] = 1
+        const j = vals.find(val => isSimpleAddend(val)) ?? val()
+
+        introCounterAcc({where: j, from: one()})
+
+        const valsCounted = [...new Set(vals)].map(val => [val, vals.filter(v => v === val).length + listAdddends(j).filter(v => vals.includes(v)).length])
+
+        for(let [i, count] of valsCounted) {
+            introAddend({where: j, from: count === 1 ? i : selfsum(i, count)})
+        }
+        return j
+    }
+
+    const diff = (minuend, subtrahend) => {
+        if (isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
+            introSubtrahend({where: minuend, from: subtrahend})
+            return minuend
+        } else {
+            const j = val()
+            introAddend({where: j, from: minuend})
+            introSubtrahend({where: j, from: subtrahend})
+            return j
         }
     }
 
-    const val = () => ++globalEnigmaCtx.counter
+    const zero = () => diff(one(), one())
+
+    //const times = (k, acc => )
+
+    
+
+    const val = () => {
+        globalEnigmaCtx.N++
+        const grow = (matrix) => {
+            matrix.forEach(row => row.push(0))
+            matrix.push(Array(globalEnigmaCtx.N).fill(0))
+        }
+        grow(globalEnigmaCtx.cfg.accPlus)
+        grow(globalEnigmaCtx.cfg.accMinus)
+        grow(globalEnigmaCtx.cfg.counterPlus)
+        grow(globalEnigmaCtx.cfg.counterMinus)
+        grow(globalEnigmaCtx.mem.accMem)
+        grow(globalEnigmaCtx.mem.counterMem)
+        globalEnigmaCtx.coverage.zeroCovered.push(false)
+        globalEnigmaCtx.coverage.oneCovered.push(false)
+        return globalEnigmaCtx.N
+    }
     
 
 </script>
