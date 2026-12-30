@@ -127,19 +127,19 @@
         const computeWithoutLoop = () => {
             curmem[curIndex] = value
             curcountmem[curIndex] = 0n
-            return {...st, info: `computeWithoutLoop: $${curIndex}`}
+            return {...st, info: `computeWithoutLoop: $${curIndex} c=${counter} v=${value}`}
         }
 
         const doNotComputeAndReturnZero = () => {
             curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
             curcountmem[curIndex] = 0n
-            return {...st, info: `doNotComputeAndReturnZero: $${curIndex}`}
+            return {...st, info: `doNotComputeAndReturnZero: $${curIndex} c=${counter} v=${value}`}
         }
 
         const enterInnerLopp = () => {
             accMem[curIndex] = [...curmem]
             counterMem[curIndex] = [...curcountmem]
-            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}`}
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}  c=${counter} v=${value}`}
             return newSt
         }
 
@@ -161,7 +161,7 @@
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1)
             }
-            return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}`}
+            return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
         }
 
         const returnToOuterLoop = () => {
