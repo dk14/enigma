@@ -22,7 +22,7 @@
 
 <script id="enigma-memoization">
 
-    const makeKey = ({cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, result}) = {
+    const makeKey = ({cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, result}) => {
 
     }
 
@@ -54,6 +54,9 @@
                     oneCovered: Array(N).fill(false)
                 }
             }
+
+            globalEnigmaCtx.mem.accMem[0] = 1n
+            globalEnigmaCtx.mem.counterMem[0] = 1n
         } else throw "ctx not relased"
     }
 
@@ -473,6 +476,16 @@
 
 </script>
 <script id="enigma-dsl-tests">
+    const runTests = async () => {
+        const ctx = ackuireEnigmaCtx()
+        const a = one()
+        const b = one()
+        const c = sum(a, b)
+        releaseEnigmaCtx(ctx)
+
+        const res = await execute()
+        console.log(res)
+    }
 
 </script>
 <script id="enigma-program-enumeration">
