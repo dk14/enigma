@@ -296,6 +296,7 @@
         const sum2 =  selfsum(v, k2, val)
         const sum = where ? where(): val()
 
+        introCounterAcc({where: sum, from: one()})
         introAddend({where: sum, from: sum1})
         introAddend({where: sum, from: sum2})
 
