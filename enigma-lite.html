@@ -163,10 +163,16 @@
         }
 
         const enterInnerLoop = () => {
-            curmem = accMem[curIndex] =  Array(N).fill(undefined)
-            curcountmem = counterMem[curIndex] = Array(N).fill(undefined)
-            curmem[0] = 1n
-            curcountmem[0] = 1n
+            curmem = accMem[curIndex] = curmem.slice()
+            curcountmem = counterMem[curIndex] = curcountmem.slice()
+
+            for (let i = 0; i < N; i++) {
+                if (allDeps(i).has(curIndex)) {
+                    curmem[i] = undefined
+                    curcountmem[i] = undefined
+                }
+            }
+
             const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}  c=${counter} v=${value}`}
             return newSt
         }
