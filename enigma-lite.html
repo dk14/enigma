@@ -72,6 +72,8 @@
 
     const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x => x !== undefined)
 
+    const indexOrAcc = (row) => index(row).length === 0 ? row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined) : index(row)
+
     const loopPointIndex = (row) => row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)
 
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
@@ -119,8 +121,8 @@
             throw "DAG is disconnected"
         }
 
-        const counter = sumIndex(index(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem)
-        const value = sumIndex(index(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem)
+        const counter = sumIndex(indexOrAcc(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem)
+        const value = sumIndex(indexOrAcc(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem)
 
         if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
 
