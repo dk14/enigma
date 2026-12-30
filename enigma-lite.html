@@ -141,8 +141,10 @@
         }
 
         const enterInnerLoop = () => {
-            accMem[curIndex] = [...curmem]
-            counterMem[curIndex] = [...curcountmem]
+            curmem = accMem[curIndex] =  Array(N).fill(undefined)
+            curcountmem = counterMem[curIndex] = Array(N).fill(undefined)
+            curmem[0] = 1n
+            curcountmem[0] = 1n
             const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}  c=${counter} v=${value}`}
             return newSt
         }
@@ -445,10 +447,6 @@
             looper = capture(looper)
         }
 
-        console.log(kVal)
-        console.log(acc)
-        console.log(_acc)
-        console.log(looper)
         introAcc({where: looper, from: _acc})
         introCounterAcc({where: looper, from: kVal})
         return looper
