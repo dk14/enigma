@@ -81,6 +81,8 @@
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
+        const st = {cursor, prevSt, prevCounter}
+
         const curmem = accMem[cursor]
         const curcountmem = counterMem[cursor]
         const N = curmem.length
@@ -114,6 +116,7 @@
 
         const doNotComputeAndReturnZero = () => {
             curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
+            curcountmem[curIndex] = 0n
             return {...st, info: 'doNotComputeAndReturnZero'}
         }
 
@@ -188,8 +191,8 @@
             }
             reportFrames(frame)
         }
-
-        return globalEnigmaCtx.mem.accMem[globalEnigmaCtx.N - 1]
+        console.log(globalEnigmaCtx)  
+        return globalEnigmaCtx.mem.accMem[0][globalEnigmaCtx.N - 1]
     }
 
 
@@ -261,23 +264,23 @@
         return j
     }
 
-    const selfsum = (val, k, where = undefined) => {
+    const selfsum = (v, k, where = undefined) => {
         if (k === 0n) return zero()
-        if (k === 1n) return val
+        if (k === 1n) return capture(v)
         
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = where ?? val
+        const sum = where ?? val()
         introAddend({where: sum, from: selfsum(val, k2)})
         introAddend({where: sum, from: selfsum(val, k2)})
         if (k2mod === 1) introAddend({where: sum, from: val})
         return sum
     }
 
-    const selfSumCounter = (val, k, where = undefined) => {
+    const selfSumCounter = (v, k, where = undefined) => {
         if (k === 0n) return counterZero()
-        if (k === 1n) return val
+        if (k === 1n) return capture(v)
         
         const k2 = k / 2n
         const k2mod = k % 2n
