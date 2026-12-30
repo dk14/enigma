@@ -214,39 +214,39 @@
 
     const one = () => 0
 
-    const constant = (k) => selfsum(one(), k)
+    const constant = (k, where = undefined) => selfsum(one(), k, where)
 
-    const constantCounter = (k) => selfSumCounter(one(), k)
+    const constantCounter = (k, where = undefined) => selfSumCounter(one(), k, where)
 
-    const capture = (variable) => {
-        const j = val()
+    const capture = (variable, where = undefined) => {
+        const j = where ?? val()
         introCounterAcc({where: j, from: one()})
         introAcc({where: j, from: one()})
         return j
     }
 
-    const selfsum = (val, k) => {
+    const selfsum = (val, k, where = undefined) => {
         if (k === 0n) return zero()
         if (k === 1n) return val
         
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = val()
+        const sum = where ?? val()
         introAddend({where: sum, from: selfsum(val, k2)})
         introAddend({where: sum, from: selfsum(val, k2)})
         if (k2mod === 1) introAddend({where: sum, from: val})
         return sum
     }
 
-    const selfSumCounter = (val, k) => {
+    const selfSumCounter = (val, k, where = undefined) => {
         if (k === 0n) return counterZero()
         if (k === 1n) return val
         
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = val()
+        const sum = where ?? val()
         introCounterAddend({where: sum, from: selfsum(val, k2)})
         introCounterAddend({where: sum, from: selfsum(val, k2)})
         if (k2mod === 1) introCounterAddend({where: sum, from: val})
@@ -292,8 +292,8 @@
         }
     }
 
-    const zero = () => diff(one(), one())
-    const counterZero = () => diff(one(), one())
+    const zero = (where = undefined) => diff(one(), one(), where)
+    const counterZero = (where = undefined) => diff(one(), one(), where)
 
     const times = (k, acc, accF) => {
        const looper = accF(acc)
