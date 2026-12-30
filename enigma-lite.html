@@ -288,7 +288,7 @@
 
     const captureCounter = (variable, where = undefined) => {
         const j = where ?? val()
-        introCounterAddend({where: j, from: variable})
+        introCounterAcc({where: j, from: variable})
         return j
     }
 
@@ -380,18 +380,14 @@
 
     const times = (k, acc, accF) => {
         const looper = accF(acc)
-        const kVal = constantCounter(k)
-        diffCounter(kVal, one(), looper)
         introAcc({where: looper, from: acc})
-        introCounterAcc({where: looper, from: kVal})
+        introCounterAcc({where: looper, from: k})
         return looper
     }
 
     const timesCapture = (k, acc, accF) => {
         const looper = accF(acc)
-        const kVal = constantCounter(k)
-        diffCounter(kVal, one(), looper)
-        introAcc({where: looper, from: acc})
+        const kVal = captureCounter(k)
         introCounterAcc({where: looper, from: kVal})
         introAcc({where: looper, from: kVal})
         return looper
@@ -399,8 +395,7 @@
 
     const timesCaptureAll = (k, acc, accF) => {
         const looper = accF(capture(acc))
-        const kVal = constantCounter(k)
-        diffCounter(kVal, one(), looper)
+        const kVal = captureCounter(k)
         introAcc({where: looper, from: acc})
         introCounterAcc({where: looper, from: kVal})
         return looper
@@ -535,6 +530,9 @@
 
         return `${current}\n  where:\n${renderDeps}`
     }
+
+    const mul = (a, b) => times(a, b, acc => sum(acc, b))
+    
     
 
 </script>
@@ -582,6 +580,19 @@
 
                 const res = await execute()
                 cmpAssert(res, 18n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = label(constant(2n), "a")
+                const b = label(constant(4n), "b")
+                const c = label(mul(a, b), "c")
+
+                const res = await execute()
+                cmpAssert(res, 8n)
 
                 releaseEnigmaCtx(ctx)
 
