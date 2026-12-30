@@ -89,8 +89,10 @@
 
             if (prevCounter > counter) {
                 setLoopPoints(curIndex, counterPlus, curcountmem, N, counter)
+                setLoopPoints(curIndex, counterPlus, curmem, N, counter)
             } else {
                 setLoopPoints(curIndex, counterPlus, curcountmem, N, prevResult.counter - 1)
+                setLoopPoints(curIndex, counterPlus, curmem, N, prevResult.counter - 1)
             }
             return {...st, prevCounter: counter}
         }
