@@ -356,6 +356,7 @@
             return minuend
         } else {
             const j = where ?? val()
+            introCounterAcc({where: j, from: one()})
             introAddend({where: j, from: minuend})
             introSubtrahend({where: j, from: subtrahend})
             return j
@@ -577,7 +578,7 @@
                 const ctx = ackuireEnigmaCtx()
                 const a = label(constant(10n), "a")
                 const b = label(one(), "b")
-                const c = label(diff(sum(a, a), sum(b, b)), "c")
+                const c = label(diff(label(sum(a, a), "sum1"), label(sum(b, b), "sum2")), "c")
 
                 const res = await execute()
                 cmpAssert(res, 18n)
