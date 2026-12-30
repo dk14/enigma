@@ -620,9 +620,16 @@
 
         const newShownDeps = deps.union(shownDeps)
 
-        const renderDeps = [...deps].filter(d => d !== 0).map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
+        const rawDeps = [...deps].filter(d => d !== 0)
 
-        return `${current}\n${tab}  <span style='color: cyan'>where:</span>\n${renderDeps}`
+        const renderDeps = rawDeps.map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
+
+        if (rawDeps.length > 0) {
+            return `${current}\n${tab}  <span style='color: cyan'>where:</span>\n${renderDeps}`
+        } else {
+            return `${current}`
+        }
+        
     }
 
     const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
