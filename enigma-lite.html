@@ -289,23 +289,31 @@
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = where ?? val()
-        introAddend({where: sum, from: selfsum(v, k2)})
-        introAddend({where: sum, from: selfsum(v, k2)})
+        const sum1 =  selfsum(v, k2, val)
+        const sum2 =  selfsum(v, k2, val)
+        const sum = where ? where(): val()
+
+        introAddend({where: sum, from: sum1})
+        introAddend({where: sum, from: sum2})
+
         if (k2mod === 1) introAddend({where: sum, from: v})
         return sum
     }
 
     const selfSumCounter = (v, k, where = undefined) => {
-        if (k === 0n) return counterZero()
+        if (k === 0n) return counterZerosss()
         if (k === 1n) return capture(v)
         
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = where ?? val()
-        introCounterAddend({where: sum, from: selfsum(v, k2)})
-        introCounterAddend({where: sum, from: selfsum(v, k2)})
+        const sum1 =  selfsum(v, k2, val)
+        const sum2 =  selfsum(v, k2, val)
+        const sum = where ? where(): val()
+
+        introCounterAddend({where: sum, from: sum1})
+        introCounterAddend({where: sum, from: sum2})
+        
         if (k2mod === 1) introCounterAddend({where: sum, from: v})
         return sum
     }
@@ -313,14 +321,21 @@
     const sum = (...vals) => summation(vals)
 
     const summation = (vals, where = undefined) => {
-        const j = where ?? (vals.find(val => isSimpleAddend(val)) ?? val())
+        const valsPrepared = [...new Set(vals)].map(val => {
+            const count = vals.filter(v => v === val).length
+            if (count === 1) { return val } else {
+                return selfsum(val, BigInt(count))
+            }
+        })
+
+        const isValRepeat = (vals) => new Set(vals).size !== vals.length
+        const j = where ?? (vals.find(val => !isValRepeat([...vals, ...listAddends(val)]) && isSimpleAddend(val)) ?? val())
 
         introCounterAcc({where: j, from: one()})
 
-        const valsCounted = [...new Set(vals)].map(val => [val, vals.filter(v => v === val).length + listAddends(j).filter(v => vals.includes(v)).length])
-
-        for(let [i, count] of valsCounted) {
-            introAddend({where: j, from: count === 1 ? i : selfsum(i, BigInt(count))})
+        for(let i of valsPrepared) {
+            console.log(j)
+            introAddend({where: j, from: i })
         }
         return j
     }
