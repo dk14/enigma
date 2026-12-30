@@ -166,7 +166,7 @@
 
     const initialSt = {cursor: 0}
 
-    const execute = async (frameLimit = 1000) => {
+    const execute = async (frameLimit = 1000, reportFrames = () => {}) => {
         let frame = initialSt
         let frameCount = 0
 
@@ -175,6 +175,7 @@
 
         while (frame && (++frameCount < frameLimit || frameLimit === -1)) {
             frame = step({st: frame})
+            reportFrames(frame)
         }
 
         return globalEnigmaCtx.mem.accMem[globalEnigmaCtx.N - 1]
