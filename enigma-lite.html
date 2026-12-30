@@ -74,7 +74,9 @@
 
     const indexOrAcc = (row) => index(row).length === 0 ? row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined) : index(row)
 
-    const loopPointIndex = (row) => row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)
+    const loopPointIndex = (row, nrow) => 
+        [...row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined),
+        ...nrow.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)]
 
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
 
@@ -146,25 +148,27 @@
         }
 
         const continueCurrentLoop = () => {
-            curmem = accMem[cursor] = [...accMem[prevSt.cursor]]
-            curcountmem = counterMem[cursor] = [...counterMem[prevSt.cursor]]
+            curmem = accMem[cursor] =  Array(N).fill(undefined)
+            curcountmem = counterMem[cursor] = Array(N).fill(undefined)
+            curmem[0] = 1n
+            curcountmem[0] = 1n
 
-            const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => val === undefined && counterPlus[curIndex][j] === undefined)
+            const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => (val === undefined || accMinus[j] === undefined) && (counterPlus[curIndex][j] === undefined || counterMinus[curIndex][j]))
 
-            setAll(loopPointIndex(accPlus[curIndex]), curmem, value)
+            setAll(loopPointIndex(accPlus[curIndex], accMinus[curIndex]), curmem, value)
 
-            const accIndexComplementary = checkNoFullOverlap ? loopPointIndex(accPlus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined) : []
+            const accIndexComplementary = checkNoFullOverlap ? loopPointIndex(accPlus[curIndex], accMinus[curIndex]).filter(j => counterPlus[curIndex][j] !== undefined && counterMinus[curIndex][j] !== undefined) : []
             
             setAll(accIndexComplementary, curcountmem, value) //partial overlap - access to initial state of a counter from acc and vice versa
 
-            const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined) : []
-            console.log("--")
+            const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined  && counterMinus[curIndex][j] !== undefined) : []
+
             if (counter < prevCounter) { 
-                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, counter)
+                setAll(loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]), curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
                 return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             } else {
-                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1n)
+                setAll(loopPointIndex(counterPlus[curIndex], counterMinus[curIndex]), curcountmem, prevCounter - 1n)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1n)
                 return {...st, prevCounter: counter - 1n, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             }
@@ -233,13 +237,28 @@
 <script id="enigma-dsl">
 
     const introAcc = ({where, from}) => {
-        globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+        if (globalEnigmaCtx.cfg.accPlus[where][from] === 0) {
+            globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+        } else if (globalEnigmaCtx.cfg.accMinus[where][from] === 0) {
+            globalEnigmaCtx.cfg.accMinus[where][from] = undefined
+        } else {
+            globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+            globalEnigmaCtx.cfg.accMinus[where][from] = undefined
+        }
     }
 
     const hasAcc = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === undefined
 
     const introCounterAcc = ({where, from}) => {
-        globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+        if (globalEnigmaCtx.cfg.counterPlus[where][from] === 0) {
+            globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+        } else if (globalEnigmaCtx.cfg.counterMinus[where][from] === 0) {
+            globalEnigmaCtx.cfg.counterMinus[where][from] = undefined
+        } else {
+            globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+            globalEnigmaCtx.cfg.counterMinus[where][from] = undefined
+        }
+       
     }
     
     const hasCounterAcc = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === undefined
@@ -289,6 +308,7 @@
     const capture = (variable, where = undefined) => {
         const j = where ?? val()
         introCounterAcc({where: j, from: one()})
+        introAddend({where: j, from: variable})
         introAcc({where: j, from: variable})
         return j
     }
@@ -347,7 +367,7 @@
         })
 
         const isValRepeat = (vals) => new Set(vals).size !== vals.length
-        const j = where ?? (vals.find(val => !isValRepeat([...vals, ...listAddends(val)]) && isSimpleAddend(val)) ?? val())
+        const j = where ?? (vals.find(val => !isValRepeat([...vals, ...listAddends(val)]) && !vals.some(v => v >= val) && isSimpleAddend(val)) ?? val())
 
         introCounterAcc({where: j, from: one()})
 
@@ -386,10 +406,12 @@
     const counterZero = (where = undefined) => diff(one(), one(), where)
 
     const times = (k, acc, accF) => {
-        const looper = accF(acc)
+        let looper = accF(acc)
 
         if (isSimpleAddend(looper)) {
             turnOffSimpleAddend(looper)
+        } else {
+            looper = capture(looper)
         }
         introAcc({where: looper, from: acc})
         introCounterAcc({where: looper, from: k})
@@ -397,17 +419,37 @@
     }
 
     const timesCapture = (k, acc, accF) => {
-        const looper = accF(acc)
         const kVal = captureCounter(k)
-        introCounterAcc({where: looper, from: kVal})
+        const looper = accF(acc)
+
+        if (isSimpleAddend(looper)) {
+            turnOffSimpleAddend(looper)
+        } else {
+            looper = capture(looper)
+        }
+        
+        introAcc({where: looper, from: acc})
         introAcc({where: looper, from: kVal})
+        introCounterAcc({where: looper, from: kVal})
         return looper
     }
 
     const timesCaptureAll = (k, acc, accF) => {
-        const looper = accF(capture(acc))
-        const kVal = captureCounter(k)
-        introAcc({where: looper, from: acc})
+        const kVal = capture(k)
+        const _acc = capture(acc)
+        const looper = accF(_acc)
+
+        if (isSimpleAddend(looper)) {
+            turnOffSimpleAddend(looper)
+        } else {
+            looper = capture(looper)
+        }
+
+        console.log(kVal)
+        console.log(acc)
+        console.log(_acc)
+        console.log(looper)
+        introAcc({where: looper, from: _acc})
         introCounterAcc({where: looper, from: kVal})
         return looper
     }
@@ -542,7 +584,7 @@
         return `${current}\n  where:\n${renderDeps}`
     }
 
-    const mul = (a, b) => times(a, b, acc => sum(acc, b))
+    const mul = (a, b) => timesCaptureAll(a, b, acc => sum(acc, b))
     
     
 
