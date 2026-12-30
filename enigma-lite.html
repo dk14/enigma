@@ -743,22 +743,87 @@
 </script>
 <script id="enigma-program-enumeration">
 
-    const odometerInit = (connectionsN) => Array(connectionsN).fill([0,0,0,0])
+    const MATRIX_NAMES = [undefined, "accPlus", "accMinus", "counterPlus", "counterMinus"]
 
-    const odometerStep = (odometer, N) => {
-
-        //we check memo for duplicate result - we skip whole prefix or segment (if mem is in memo)
-
-        //we'll also use solver boosting ATP (through coverage) to skip segments that are equivalent (even if mem is not in memo)
-
+    const allSlots = (N) => {
+        const slots = []
+        for (let row = 1; row < N; row++)
+            for (let col = 0; col < row; col++)
+                for (let m = 1; m <= 4; m++)
+                    slots.push([m, row, col])
+        return slots
     }
 
-    const odometerToMatrix = (odometer, N) => {
+    class Odometer {
 
+        constructor(N, numConnections, numLoop) {
+            this.N = N
+            this.slots = allSlots(N)
+            this.K = numConnections
+            this.numLoop = numLoop
+            this.state = []
+            this.done = !this.fillSuffix(0, -1, numLoop)
+        }
+
+        fillSuffix(pos, prevSlotIdx, loopsLeft) {
+            const suffixLen = this.K - pos
+            if (loopsLeft < 0 || loopsLeft > suffixLen) return false
+            if (this.slots.length - (prevSlotIdx + 1) < suffixLen) return false
+            this.state.length = pos
+            for (let i = 0; i < suffixLen; i++) {
+                const isLoop = i >= suffixLen - loopsLeft
+                // loop-mark never on col 0: shift mark left if needed, caller filters
+                this.state.push([prevSlotIdx + 1 + i, isLoop])
+            }
+            return true
+        }
+
+        loopsInPrefix(pos) {
+            return this.state.slice(0, pos).filter(([, isLoop]) => isLoop).length
+        }
+
+        incFrom(pos) {
+            for (let i = pos; i >= 0; i--) {
+                const [slotIdx, isLoop] = this.state[i]
+                const prevSlotIdx = i === 0 ? -1 : this.state[i - 1][0]
+                const loopsBefore = this.loopsInPrefix(i)
+
+                for (let s = slotIdx; s < this.slots.length; s++) {
+                    for (const loop of [false, true]) {
+                        if (s === slotIdx && loop <= isLoop) continue  // must advance
+                        if (s <= prevSlotIdx) continue
+                        const loopsLeft = this.numLoop - loopsBefore - (loop ? 1 : 0)
+                        const saved = this.state
+                        this.state = this.state.slice(0, i)
+                        this.state.push([s, loop])
+                        if (this.fillSuffix(i + 1, s, loopsLeft)) return true
+                        this.state = saved
+                    }
+                }
+            }
+            this.done = true
+            return false
+        }
+
+        next() { return this.incFrom(this.K - 1) }        // plain +1
+
+        skipPrefix(prefixLen) { return this.incFrom(prefixLen - 1) }
+
+        connections() {
+            return this.state.map(([slotIdx, isLoop]) => [...this.slots[slotIdx], isLoop])
+        }
     }
 
-    const matrixStep = ({connectionsN, odometer}, N) => {
-
+    const odometerToCfg = (connections, N) => {
+        const cfg = {
+            accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            accMinus:     Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
+        }
+        for (const [m, row, col, isLoop] of connections)
+            cfg[MATRIX_NAMES[m]][row][col] = isLoop ? undefined : 1
+        return cfg
     }
 
 </script>
