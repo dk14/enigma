@@ -325,9 +325,11 @@
 
     const listCounterSubtrahends = (where) => index(globalEnigmaCtx.cfg.counterMinus[where])
 
-    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1
+    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1 || globalEnigmaCtx.cfg.counterMinus[val][one()] === undefined && globalEnigmaCtx.cfg.counterMinus[val].filter(x => x === undefined).length === 1
 
-    const turnOffSimpleAddend =(val) => globalEnigmaCtx.cfg.counterPlus[val][one()] = 0
+    const isAcc = (val) => globalEnigmaCtx.cfg.counterPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.accPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined)
+
+    const turnOffSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] = 0
 
     const one = () => 0
 
@@ -452,6 +454,7 @@
     const timesC = (k, acc, accF) => {
         const kVal = captureCounter(k)
         const looper = accF(acc)
+        
 
         if (isSimpleAddend(looper)) {
             turnOffSimpleAddend(looper)
@@ -469,12 +472,15 @@
     const timesCA = (k, acc, accF) => {
         const kVal = capture(k)
         const _acc = capture(acc)
-        let looper = accF(_acc)
+        const res = label(accF(_acc), "aaa")
 
-        if (isSimpleAddend(looper)) {
-            turnOffSimpleAddend(looper)
+        let looper = undefined
+        if (isSimpleAddend(res)) {
+            turnOffSimpleAddend(res)
+            looper = res
         } else {
-            looper = capture(looper)
+            looper = val()
+            introAddend({where: looper, from: res})
         }
 
         introAcc({where: looper, from: _acc})
@@ -546,17 +552,18 @@
         const accMinus = globalEnigmaCtx.cfg.accMinus
         const counterPlus = globalEnigmaCtx.cfg.counterPlus
         const counterMinus = globalEnigmaCtx.cfg.counterMinus
+        const N = globalEnigmaCtx.N
 
-        const accConstants = [1]
-        const counterConstants = [1]
+        const accConstants = [1n, ...Array(N - 1).fill(undefined)]
+        const counterConstants = [1n, ...Array(N - 1).fill(undefined)]
 
         for (let i = 1; i < globalEnigmaCtx.N; i++) {
             if (isSimpleAddend(i) && index(accPlus[i]).every(j => accConstants[j] !== undefined) && index(accMinus[i]).every(j => accConstants[j] !== undefined)) {
-                accConstants[i] = index(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b)
+                accConstants[i] = index(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
             if (isSimpleAddend(i) && index(counterPlus[i]).every(j => counterConstants[j] !== undefined) && index(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
-                counterConstants[i] = index(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b)
+                counterConstants[i] = index(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
         }
@@ -574,7 +581,7 @@
     }
 
     const show = (val = undefined, nesting = 0, constants = listConstants(), shownDeps = new Set()) => {
-        if (val === undefined) val = globalEnigmaCtx.N
+        if (val === undefined) val = globalEnigmaCtx.N - 1
 
         const accPlus = globalEnigmaCtx.cfg.accPlus
         const accMinus = globalEnigmaCtx.cfg.accMinus
@@ -583,11 +590,13 @@
 
         const render = (val, matrix, isCounter) => {
             if (val === one()) return '1'
-            if (isCounter && constants.counterConstants[val] !== undefined) return constants.counterConstants[val]
-            if (!isCounter && constants.accConstants[val] !== undefined) return constants.accConstants[val]
+
+            let consts = undefined
+            if (isCounter && constants.counterConstants[val] !== undefined) consts = constants.counterConstants[val]
+            if (!isCounter && constants.accConstants[val] !== undefined) consts = constants.accConstants[val]
 
             const loopVars = matrix.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined)
-            return`$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}`
+            return`$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}${consts ? '(=' + consts + ')': ''}`
         }
 
         const tab = Array(nesting * 4).fill(' ').join('')
@@ -603,15 +612,15 @@
 
         const expCounter = `${plusesCounter.join("+")}${minusesCounter.length === 0 ? '' : '-' + minuses.join('-')}`
 
-        const current = `${tab}${exp} while ${expCounter}`
+        const current = `${tab}$${val} = ${exp} while ${expCounter}`
 
-        const deps = new Set([...index(accPlus[val]), ...index(accMinus[val]), ...index(counterPlus[val]), ...index(counterMinus[val])]).filter(val => constants.counterConstants[val] === undefined && constants.accConstants[val] === undefined)
+        const deps = new Set([...index(accPlus[val]), ...index(accMinus[val]), ...index(counterPlus[val]), ...index(counterMinus[val])])
 
         const newShownDeps = deps.union(shownDeps)
 
-        const renderDeps = [...deps].map(dep => `$${dep} = ${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
+        const renderDeps = [...deps].map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
 
-        return `${current}\n  where:\n${renderDeps}`
+        return `${current}\n${tab}  where:\n${renderDeps}`
     }
 
     const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
@@ -625,9 +634,15 @@
     const runTests = async () => {
         try {
 
+            const err = p()
+
             const cmpAssert = (a, b) => {
-                if (a !== b) console.log(globalEnigmaCtx)
+                if (a !== b) {
+                    console.log(globalEnigmaCtx)
+                    err(show())
+                }
                 console.assert(a === b, `${a} !== ${b}`)
+                
             }
             
             {
