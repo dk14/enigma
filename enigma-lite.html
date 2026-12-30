@@ -101,8 +101,8 @@
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
         const st = {cursor, prevSt, prevCounter}
 
-        const curmem = accMem[cursor]
-        const curcountmem = counterMem[cursor]
+        let curmem = accMem[cursor]
+        let curcountmem = counterMem[cursor]
         const N = curmem.length
 
         if (curcountmem[N - 1] !== undefined && st.cursor === 0) {
@@ -146,6 +146,9 @@
         }
 
         const continueCurrentLoop = () => {
+            curmem = accMem[cursor] = [...accMem[prevSt.cursor]]
+            curcountmem = counterMem[cursor] = [...counterMem[prevSt.cursor]]
+
             const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => val === undefined && counterPlus[curIndex][j] === undefined)
 
             setAll(loopPointIndex(accPlus[curIndex]), curmem, value)
@@ -155,15 +158,17 @@
             setAll(accIndexComplementary, curcountmem, value) //partial overlap - access to initial state of a counter from acc and vice versa
 
             const counterIndexComplementary = checkNoFullOverlap ? loopPointIndex(counterPlus[curIndex]).filter(j => accPlus[curIndex][j] !== undefined) : []
-            
-            if (prevCounter > counter) {
+            console.log("--")
+            if (counter < prevCounter) { 
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
+                return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             } else {
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1n)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1n)
+                return {...st, prevCounter: counter - 1n, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
             }
-            return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
+            
         }
 
         const returnToOuterLoop = () => {
