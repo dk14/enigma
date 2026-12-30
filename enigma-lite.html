@@ -620,7 +620,7 @@
 
         const newShownDeps = deps.union(shownDeps)
 
-        const rawDeps = [...deps].filter(d => d !== 0)
+        const rawDeps = [...deps].filter(d => d !== 0 && !shownDeps.has(d))
 
         const renderDeps = rawDeps.map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
 
