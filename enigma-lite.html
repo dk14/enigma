@@ -455,7 +455,7 @@
         return looper
     }
 
-    const timesF = (k, acc, kF, accF) => {
+    const timesFNC = (k, acc, kF, accF) => {
         const looper = accF(acc)
         const counterLooper = kF(k, looper)
         if (counterLooper !== looper) {
@@ -467,7 +467,7 @@
         return looper
     }
 
-    const timesFCapture = (k, acc, kF, accF) => {
+    const timesFC = (k, acc, kF, accF) => {
         const looper = accF(acc, k)
         const counterLooper = kF(k, looper, acc)
         if (counterLooper !== looper) {
@@ -481,7 +481,7 @@
         return looper
     }
 
-    const timesFCaptureAll = (k, acc, kF, accF) => {
+    const timesFCA = (k, acc, kF, accF) => {
         const accC = capture(acc)
         const kC = capture(k)
         const looper = accF(accC, k)
