@@ -45,7 +45,7 @@
 
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
 
-    const sum = (arr) => arr.map(i => curmem[i]).reduce((a,b) => a + b)\
+    const sum = (arr) => arr.map(i => curmem[i]).reduce((a,b) => a + b)
 
     const column = (matrix, index, N) => matrix.map((row) => row[N - index])
 
