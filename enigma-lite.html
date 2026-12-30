@@ -407,7 +407,7 @@
     const zero = (where = undefined) => diff(one(), one(), where)
     const counterZero = (where = undefined) => diff(one(), one(), where)
 
-    const times = (k, acc, accF) => {
+    const timesNC = (k, acc, accF) => {
         let looper = accF(acc)
 
         if (isSimpleAddend(looper)) {
@@ -421,7 +421,7 @@
         return looper
     }
 
-    const timesCapture = (k, acc, accF) => {
+    const timesC = (k, acc, accF) => {
         const kVal = captureCounter(k)
         const looper = accF(acc)
 
@@ -438,7 +438,7 @@
         return looper
     }
 
-    const timesCaptureAll = (k, acc, accF) => {
+    const timesCA = (k, acc, accF) => {
         const kVal = capture(k)
         const _acc = capture(acc)
         const looper = accF(_acc)
@@ -586,7 +586,7 @@
         return `${current}\n  where:\n${renderDeps}`
     }
 
-    const mul = (a, b) => timesCaptureAll(a, b, acc => sum(acc, b))
+    const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
     
     
 
