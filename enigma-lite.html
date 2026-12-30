@@ -105,7 +105,7 @@
         const curcountmem = counterMem[cursor]
         const N = curmem.length
 
-        if (curcountmem[N - 1] === 0n && st.cursor === 0) {
+        if (curcountmem[N - 1] !== undefined && st.cursor === 0) {
             return {...st, finished: true}
         }
 
@@ -128,7 +128,7 @@
 
         const computeWithoutLoop = () => {
             curmem[curIndex] = value
-            curcountmem[curIndex] = 0n
+            curcountmem[curIndex] = value
             return {...st, info: `computeWithoutLoop: $${curIndex} c=${counter} v=${value}`}
         }
 
@@ -138,7 +138,7 @@
             return {...st, info: `doNotComputeAndReturnZero: $${curIndex} c=${counter} v=${value}`}
         }
 
-        const enterInnerLopp = () => {
+        const enterInnerLoop = () => {
             accMem[curIndex] = [...curmem]
             counterMem[curIndex] = [...curcountmem]
             const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}  c=${counter} v=${value}`}
@@ -160,18 +160,18 @@
                 setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
             } else {
-                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1)
-                setAll(counterIndexComplementary, curmem, prevCounter - 1)
+                setAll(loopPointIndex(counterPlus[curIndex]), curcountmem, prevCounter - 1n)
+                setAll(counterIndexComplementary, curmem, prevCounter - 1n)
             }
             return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
         }
 
         const returnToOuterLoop = () => {
-            accMem[curIndex] = Array(N)
-            counterMem[curIndex] = Array(N)
-            accMem[prevSt.cursor] = value
-            counterMem[prevSt.cursor] = value
-            return prevSt
+            accMem[curIndex] = Array(N).fill(undefined)
+            counterMem[curIndex] = Array(N).fill(undefined)
+            accMem[prevSt.cursor][cursor] = value
+            counterMem[prevSt.cursor][cursor] = value
+            return {...prevSt, info: `returnToOuterLoop $${curIndex}  c=${counter} v=${value}`}
         }
 
         if (cursor === curIndex) {
@@ -184,7 +184,7 @@
             if (counter === 1n) {
                 return computeWithoutLoop()
             } else {
-                return enterInnerLopp
+                return enterInnerLoop()
             }
         } else {
             return doNotComputeAndReturnZero()
@@ -271,7 +271,9 @@
 
     const listCounterSubtrahends = (where) => index(globalEnigmaCtx.cfg.counterMinus[where])
 
-    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined
+    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1
+
+    const turnOffSimpleAddend =(val) => globalEnigmaCtx.cfg.counterPlus[val][one()] = 0
 
     const one = () => 0
 
@@ -380,6 +382,10 @@
 
     const times = (k, acc, accF) => {
         const looper = accF(acc)
+
+        if (isSimpleAddend(looper)) {
+            turnOffSimpleAddend(looper)
+        }
         introAcc({where: looper, from: acc})
         introCounterAcc({where: looper, from: k})
         return looper
@@ -587,12 +593,12 @@
 
             {
                 const ctx = ackuireEnigmaCtx()
-                const a = label(constant(2n), "a")
+                const a = label(constant(3n), "a")
                 const b = label(constant(4n), "b")
                 const c = label(mul(a, b), "c")
 
                 const res = await execute()
-                cmpAssert(res, 8n)
+                cmpAssert(res, 12n)
 
                 releaseEnigmaCtx(ctx)
 
