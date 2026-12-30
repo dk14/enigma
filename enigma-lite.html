@@ -384,6 +384,72 @@
         globalEnigmaCtx.coverage.oneCovered.push(false)
         return globalEnigmaCtx.N
     }
+
+    const listConstants = () => {
+
+        const accPlus = globalEnigmaCtx.cfg.accPlus
+        const accMinus = globalEnigmaCtx.cfg.accMinus
+        const counterPlus = globalEnigmaCtx.cfg.counterPlus
+        const counterMinus = globalEnigmaCtx.cfg.counterMinus
+
+        const accConstants = [1]
+        const counterConstants = [1]
+
+        for (let i = 1; i < globalEnigmaCtx.N; i++) {
+            if (isSimpleAddend(i) && index(accPlus[i]).every(j => accConstants[j] !== undefined) && index(accMinus[i]).every(j => accConstants[j] !== undefined)) {
+                accConstants[i] = index(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b)
+            }
+
+            if (isSimpleAddend(i) && index(counterPlus[i]).every(j => counterConstants[j] !== undefined) && index(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
+                counterConstants[i] = index(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b)
+            }
+
+        }
+
+        return {accConstants, counterConstants}
+
+    }
+
+    const show = (val = undefined, nesting = 0, constants = listConstants(), shownDeps = new Set()) => {
+        if (val === undefined) val = globalEnigmaCtx.N
+
+        const accPlus = globalEnigmaCtx.cfg.accPlus
+        const accMinus = globalEnigmaCtx.cfg.accMinus
+        const counterPlus = globalEnigmaCtx.cfg.counterPlus
+        const counterMinus = globalEnigmaCtx.cfg.counterMinus
+
+        const render = (val, matrix, isCounter) => {
+            if (val === one()) return '1'
+            if (isCounter && constants.counterConstants[val] !== undefined) return constants.counterConstants[val]
+            if (!isCounter && constants.accConstants[val] !== undefined) return constants.accConstants[val]
+
+            const loopVars = matrix.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined)
+            return`$${val}${loopVars.length === 0 ? '': `[[${loopVars.map(x => '$' + x).join(",")}]]`}`
+        }
+
+        const tab = Array(nesting * 4).fill(' ').join('')
+
+        const pluses = index(accPlus[val]).map(x => render(x, accPlus, false))
+        const minuses = index(accMinus[val]).map(x => render(x, accMinus, false))
+
+        
+        const exp = `${pluses.join("+")}${minuses.length === 0 ? '' : '-' + minuses.join('-')}`
+
+        const plusesCounter = index(counterPlus[val]).map(x => render(x, counterPlus, true))
+        const minusesCounter = index(counterMinus[val]).map(x => render(x, counterMinus, true))
+
+        const expCounter = `${plusesCounter.join("+")}${minusesCounter.length === 0 ? '' : '-' + minuses.join('-')}`
+
+        const current = `${tab}${exp} while ${expCounter}`
+
+        const deps = new Set([...index(accPlus[val]), ...index(accMinus[val]), ...index(counterPlus[val]), ...index(counterMinus[val])]).filter(val => constants.counterConstants[val] === undefined && constants.accConstants[val] === undefined)
+
+        const newShownDeps = deps.union(shownDeps)
+
+        const renderDeps = [...deps].map(dep => `$${dep} = ${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
+
+        return `${current}\n  where:\n`
+    }
     
 
 </script>
