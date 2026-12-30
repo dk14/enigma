@@ -148,7 +148,7 @@
         }
 
         if (cursor === curIndex) {
-            if (counter === 0) {
+            if (counter <= 0) {
                 return returnToOuterLoop()
             } else {
                 return continueCurrentLoop()
