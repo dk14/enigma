@@ -37,7 +37,7 @@
     const ackuireEnigmaCtx = (N = 1) => {
         if (!globalEnigmaCtx) {
             globalEnigmaCtx = {
-                N: 0,
+                N,
                 cfg: {
                     accPlus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
                     accMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
@@ -45,8 +45,8 @@
                     counterMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0))
                 },
                 mem: {
-                    accMem: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
-                    counterMem: Array(N).fill(undefined).map(_ => Array(N).fill(0))
+                    accMem: Array(N).fill(undefined).map(_ => Array(N).fill(undefined)), 
+                    counterMem: Array(N).fill(undefined).map(_ => Array(N).fill(undefined))
                 },
                 memo: {},
                 coverage: {
@@ -57,6 +57,7 @@
 
             globalEnigmaCtx.mem.accMem[0] = [1n]
             globalEnigmaCtx.mem.counterMem[0] = [1n]
+            return globalEnigmaCtx
         } else throw "ctx not relased"
     }
 
@@ -69,18 +70,18 @@
 
 <script id="enigma-machine">
 
-    const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x !== undefined)
+    const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x => x !== undefined)
 
-    const loopPointIndex = (row) => row.map((x,i) => x === undefined ? i : undefined).filter(x !== undefined)
+    const loopPointIndex = (row) => row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)
 
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
 
-    const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b)
+    const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b, 0n)
 
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
-        const curmem = mem[cursor]
+        const curmem = accMem[cursor]
         const curcountmem = counterMem[cursor]
         const N = curmem.length
 
@@ -96,10 +97,12 @@
             && ready(counterPlus[i], curcountmem)
             && ready(counterMinus[i], curcountmem))
 
-        if (curIndex === -1) throw "DAG is disconnected"
+        if (curIndex === -1) {
+            throw "DAG is disconnected"
+        }
 
-        const counter = sumIndex(index(counterPlus[curIndex]), counterMem) - sumIndex(index(counterMinus[curIndex]), counterMem)
-        const value = sumIndex(index(accPlus[curIndex], curmem)) - sumIndex(index(accMinus[curIndex]), curmem)
+        const counter = sumIndex(index(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem)
+        const value = sumIndex(index(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem)
 
         if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
 
@@ -177,7 +180,12 @@
         if (globalEnigmaCtx.interrupt) throw "interrupted"
 
         while (frame && (++frameCount < frameLimit || frameLimit === -1)) {
-            frame = step({st: frame})
+            try {
+                frame = step({st: frame})
+            } catch (e) {
+                console.log(frame)
+                throw e
+            }
             reportFrames(frame)
         }
 
@@ -260,7 +268,7 @@
         const k2 = k / 2n
         const k2mod = k % 2n
 
-        const sum = where ?? val()
+        const sum = where ?? val
         introAddend({where: sum, from: selfsum(val, k2)})
         introAddend({where: sum, from: selfsum(val, k2)})
         if (k2mod === 1) introAddend({where: sum, from: val})
@@ -284,7 +292,6 @@
     const sum = (...vals) => summation(vals)
 
     const summation = (vals, where = undefined) => {
-        console.log(globalEnigmaCtx)
         const j = where ?? (vals.find(val => isSimpleAddend(val)) ?? val())
 
         introCounterAcc({where: j, from: one()})
@@ -292,7 +299,7 @@
         const valsCounted = [...new Set(vals)].map(val => [val, vals.filter(v => v === val).length + listAddends(j).filter(v => vals.includes(v)).length])
 
         for(let [i, count] of valsCounted) {
-            introAddend({where: j, from: count === 1 ? i : selfsum(i, count)})
+            introAddend({where: j, from: count === 1 ? i : selfsum(i, BigInt(count))})
         }
         return j
     }
@@ -393,19 +400,19 @@
 
     const val = () => {
         globalEnigmaCtx.N++
-        const grow = (matrix) => {
-            matrix.forEach(row => row.push(0))
-            matrix.push(Array(globalEnigmaCtx.N).fill(0))
+        const grow = (matrix, value) => {
+            matrix.forEach(row => row.push(value))
+            matrix.push(Array(globalEnigmaCtx.N).fill(value))
         }
-        grow(globalEnigmaCtx.cfg.accPlus)
-        grow(globalEnigmaCtx.cfg.accMinus)
-        grow(globalEnigmaCtx.cfg.counterPlus)
-        grow(globalEnigmaCtx.cfg.counterMinus)
-        grow(globalEnigmaCtx.mem.accMem)
-        grow(globalEnigmaCtx.mem.counterMem)
+        grow(globalEnigmaCtx.cfg.accPlus, 0)
+        grow(globalEnigmaCtx.cfg.accMinus, 0)
+        grow(globalEnigmaCtx.cfg.counterPlus, 0)
+        grow(globalEnigmaCtx.cfg.counterMinus, 0)
+        grow(globalEnigmaCtx.mem.accMem, undefined)
+        grow(globalEnigmaCtx.mem.counterMem, undefined)
         globalEnigmaCtx.coverage.zeroCovered.push(false)
         globalEnigmaCtx.coverage.oneCovered.push(false)
-        return globalEnigmaCtx.N
+        return globalEnigmaCtx.N - 1
     }
 
     const listConstants = () => {
@@ -478,16 +485,26 @@
 </script>
 <script id="enigma-dsl-tests">
     const runTests = async () => {
-        const ctx = ackuireEnigmaCtx()
-        const a = one()
-        const b = one()
-        const c = sum(a, b)
-        releaseEnigmaCtx(ctx)
+        try {
+            const ctx = ackuireEnigmaCtx()
+            const a = one()
+            const b = one()
+            const c = sum(a, b)
 
-        const res = await execute()
-        console.log(res)
+
+            const res = await execute()
+            console.log(res)
+            releaseEnigmaCtx(ctx)
+
+        } catch (e) {
+            console.log(globalEnigmaCtx)
+            console.error(e)
+        }
+        
     }
+
     runTests()
+    
 
 </script>
 <script id="enigma-program-enumeration">
