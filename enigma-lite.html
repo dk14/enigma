@@ -19,9 +19,22 @@
         }
     }
 </script>
+<script id="enigma-memoization">
+
+
+
+</script>
 <script id="enigma-enumeration">
 
-    const odometerStep = (odometer) => {
+    const odometerInit = (connectionsN) => Array(connectionsN).fill([0,0,0,0])
+
+    const odometerStep = (odometer, N) => {
+
+        //we check memo for duplicate result - we skip whole prefix
+
+    }
+
+    const matrixStep = ({connectionsN, odometer}, N) => {
 
     }
 
