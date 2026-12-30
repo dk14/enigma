@@ -162,7 +162,7 @@
 
     const constant = (x) => sum(Array(x).fill(one()))
 
-    const captureConstant = (variable) => sum(variable)
+    const capture = (variable) => sum(variable)
 
     const sum = (...vals) => {
         globalEnigmaCtx.cfg.counterPlus[one()] = 1
