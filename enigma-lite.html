@@ -80,6 +80,22 @@
 
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
+    const validateMatrix = (mat) => {
+        mat.forEach((row, i) => {
+            row.forEach((x, j) => {
+                if (j >=i && (x === undefined || x === 1))
+                    throw "not a DAG"
+            })
+        })
+    }
+
+    const validateCfg = () => {
+        validateMatrix(globalEnigmaCtx.cfg.accPlus)
+        validateMatrix(globalEnigmaCtx.cfg.accMinus)
+        validateMatrix(globalEnigmaCtx.cfg.counterPlus)
+        validateMatrix(globalEnigmaCtx.cfg.accMinus)
+    }
+
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
         const st = {cursor, prevSt, prevCounter}
 
@@ -175,9 +191,11 @@
 
     const initialSt = {cursor: 0}
 
-    const execute = async (frameLimit = 1000, reportFrames = () => {}) => {
+    const execute = async (frameLimit = 10, reportFrames = () => {}) => {
         let frame = initialSt
         let frameCount = 0
+
+        validateCfg()
 
         await new Promise(c => c())
         if (globalEnigmaCtx.interrupt) throw "interrupted"
@@ -272,9 +290,9 @@
         const k2mod = k % 2n
 
         const sum = where ?? val()
-        introAddend({where: sum, from: selfsum(val, k2)})
-        introAddend({where: sum, from: selfsum(val, k2)})
-        if (k2mod === 1) introAddend({where: sum, from: val})
+        introAddend({where: sum, from: selfsum(v, k2)})
+        introAddend({where: sum, from: selfsum(v, k2)})
+        if (k2mod === 1) introAddend({where: sum, from: v})
         return sum
     }
 
@@ -286,9 +304,9 @@
         const k2mod = k % 2n
 
         const sum = where ?? val()
-        introCounterAddend({where: sum, from: selfsum(val, k2)})
-        introCounterAddend({where: sum, from: selfsum(val, k2)})
-        if (k2mod === 1) introCounterAddend({where: sum, from: val})
+        introCounterAddend({where: sum, from: selfsum(v, k2)})
+        introCounterAddend({where: sum, from: selfsum(v, k2)})
+        if (k2mod === 1) introCounterAddend({where: sum, from: v})
         return sum
     }
 
