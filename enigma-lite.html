@@ -217,6 +217,9 @@
             }
             reportFrames(frame)
         } 
+        if (globalEnigmaCtx.labels) {
+            globalEnigmaCtx.values = Object.entries(globalEnigmaCtx.labels).map(entry => `${entry[1]} = ${globalEnigmaCtx.mem.accMem[0][entry[0]]}`)
+        }
         return globalEnigmaCtx.mem.accMem[0][globalEnigmaCtx.N - 1]
     }
 
