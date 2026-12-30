@@ -221,7 +221,13 @@
     const capture = (variable, where = undefined) => {
         const j = where ?? val()
         introCounterAcc({where: j, from: one()})
-        introAcc({where: j, from: one()})
+        introAcc({where: j, from: variable})
+        return j
+    }
+
+    const captureCounter = (variable, where = undefined) => {
+        const j = where ?? val()
+        introCounterAddend({where: j, from: variable})
         return j
     }
 
@@ -296,22 +302,70 @@
     const counterZero = (where = undefined) => diff(one(), one(), where)
 
     const times = (k, acc, accF) => {
-       const looper = accF(acc)
-       const kVal = constantCounter(k)
-       diffCounter(kVal, one(), looper)
-       introAcc({where: looper, from: acc})
-       introCounterAcc({where: looper, from: kVal})
-       return looper
+        const looper = accF(acc)
+        const kVal = constantCounter(k)
+        diffCounter(kVal, one(), looper)
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: kVal})
+        return looper
     }
 
     const timesCapture = (k, acc, accF) => {
-       const looper = accF(acc)
-       const kVal = constantCounter(k)
-       diffCounter(kVal, one(), looper)
-       introAcc({where: looper, from: acc})
-       introCounterAcc({where: looper, from: kVal})
-       introAcc({where: looper, from: kVal})
-       return looper
+        const looper = accF(acc)
+        const kVal = constantCounter(k)
+        diffCounter(kVal, one(), looper)
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: kVal})
+        introAcc({where: looper, from: kVal})
+        return looper
+    }
+
+    const timesCaptureAll = (k, acc, accF) => {
+        const looper = accF(capture(acc))
+        const kVal = constantCounter(k)
+        diffCounter(kVal, one(), looper)
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: kVal})
+        return looper
+    }
+
+    const timesF = (k, acc, kF, accF) => {
+        const looper = accF(acc)
+        const counterLooper = kF(k, looper)
+        if (counterLooper !== looper) {
+            captureCounter(counterLooper, looper)
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        return looper
+    }
+
+    const timesFCapture = (k, acc, kF, accF) => {
+        const looper = accF(acc, k)
+        const counterLooper = kF(k, looper, acc)
+        if (counterLooper !== looper) {
+            captureCounter(counterLooper, looper)
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        introAcc({where: looper, from: k})
+        return looper
+    }
+
+    const timesFCaptureAll = (k, acc, kF, accF) => {
+        const accC = capture(acc)
+        const kC = capture(k)
+        const looper = accF(accC, k)
+        const counterLooper = kF(kC, looper, acc)
+        if (counterLooper !== looper) {
+            captureCounter(counterLooper, looper)
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        return looper
     }
 
     const val = () => {
