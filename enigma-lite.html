@@ -114,9 +114,10 @@
 
         let front = getfront(v)
 
-        while (!front.every(v => seen.has(v)) && front.length > 0) {
-            front = front.map(v => getfront(v)).flat()
-            front.forEach(v => seen.add(v))
+        while (front.length > 0) {
+            front = front.filter(x => !seen.has(x))
+            front.forEach(x => seen.add(x))
+            front = front.flatMap(getfront)
         }
         return seen
     }
