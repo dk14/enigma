@@ -652,12 +652,11 @@
     const runTests = async () => {
         try {
 
-            const err = p()
+            const result = p()
 
             const cmpAssert = (a, b) => {
                 if (a !== b) {
                     console.log(globalEnigmaCtx)
-                    err(show())
                 }
                 console.assert(a === b, `${a} !== ${b}`)
                 
@@ -673,6 +672,7 @@
                 const res = await execute()
                 cmpAssert(res, 2n)
 
+                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -686,6 +686,7 @@
                 const res = await execute()
                 cmpAssert(res, 0n)
 
+                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -699,6 +700,7 @@
                 const res = await execute()
                 cmpAssert(res, 18n)
 
+                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -712,6 +714,7 @@
                 const res = await execute()
                 cmpAssert(res, 12n)
 
+                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -725,6 +728,7 @@
                 const res = await execute()
                 cmpAssert(res, 8n)
 
+                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
