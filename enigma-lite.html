@@ -305,7 +305,7 @@
     }
 
     const timesCapture = (k, acc, accF) => {
-        const looper = accF(acc)
+       const looper = accF(acc)
        const kVal = constantCounter(k)
        diffCounter(kVal, one(), looper)
        introAcc({where: looper, from: acc})
@@ -313,8 +313,6 @@
        introAcc({where: looper, from: kVal})
        return looper
     }
-
-    
 
     const val = () => {
         globalEnigmaCtx.N++
