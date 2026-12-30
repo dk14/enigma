@@ -184,13 +184,15 @@
 
     const hasAdddend = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === 1
 
-    const listAdddends = (where) => index(globalEnigmaCtx.cfg.accPlus[where])
+    const listAddends = (where) => index(globalEnigmaCtx.cfg.accPlus[where])
 
     const introCounterAddend = ({where, from}) => {
         globalEnigmaCtx.cfg.counterPlus[where][from] = 1
     }
 
     const hasCounterAddend = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === 1
+
+    const listCounderAddends = (where) => index(globalEnigmaCtx.cfg.counterPlus[where])
     
     const introSubtrahend = ({where, from}) => {
         globalEnigmaCtx.cfg.accMinus[where][from] = 1
@@ -206,11 +208,15 @@
 
     const hasCounterSubtrahend = ({where, from}) => globalEnigmaCtx.cfg.counterMinus[where][from] = 1
 
+    const listCounterSubtrahends = (where) => index(globalEnigmaCtx.cfg.counterMinus[where])
+
     const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined
 
     const one = () => 0
 
     const constant = (k) => selfsum(one(), k)
+
+    const constantCounter = (k) => selfSumCounter(one(), k)
 
     const capture = (variable) => {
         const j = val()
@@ -233,12 +239,28 @@
         return sum
     }
 
-    const sum = (...vals) => {
-        const j = vals.find(val => isSimpleAddend(val)) ?? val()
+    const selfSumCounter = (val, k) => {
+        if (k === 0n) return counterZero()
+        if (k === 1n) return val
+        
+        const k2 = k / 2n
+        const k2mod = k % 2n
+
+        const sum = val()
+        introCounterAddend({where: sum, from: selfsum(val, k2)})
+        introCounterAddend({where: sum, from: selfsum(val, k2)})
+        if (k2mod === 1) introCounterAddend({where: sum, from: val})
+        return sum
+    }
+
+    const sum = (...vals) => summation(vals)
+
+    const summation = (vals, where = undefined) => {
+        const j = where ?? (vals.find(val => isSimpleAddend(val)) ?? val())
 
         introCounterAcc({where: j, from: one()})
 
-        const valsCounted = [...new Set(vals)].map(val => [val, vals.filter(v => v === val).length + listAdddends(j).filter(v => vals.includes(v)).length])
+        const valsCounted = [...new Set(vals)].map(val => [val, vals.filter(v => v === val).length + listAddends(j).filter(v => vals.includes(v)).length])
 
         for(let [i, count] of valsCounted) {
             introAddend({where: j, from: count === 1 ? i : selfsum(i, count)})
@@ -246,21 +268,50 @@
         return j
     }
 
-    const diff = (minuend, subtrahend) => {
-        if (isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
+    const diff = (minuend, subtrahend, where = undefined) => {
+        if (!where && isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
             introSubtrahend({where: minuend, from: subtrahend})
             return minuend
         } else {
-            const j = val()
+            const j = where ?? val()
             introAddend({where: j, from: minuend})
             introSubtrahend({where: j, from: subtrahend})
             return j
         }
     }
 
-    const zero = () => diff(one(), one())
+    const diffCounter = (minuend, subtrahend, where = undefined) => {
+        if (!where && sisSimpleAddend(minuend) && !listCounterSubtrahends(minuend).includes(subtrahend)) {
+            introCounterSubtrahend({where: minuend, from: subtrahend})
+            return minuend
+        } else {
+            const j = where ?? val()
+            introCounterAddend({where: j, from: minuend})
+            introCounterSubtrahend({where: j, from: subtrahend})
+            return j
+        }
+    }
 
-    //const times = (k, acc => )
+    const zero = () => diff(one(), one())
+    const counterZero = () => diff(one(), one())
+
+    const times = (k, acc, accF) => {
+       const looper = accF(acc)
+
+       const kVal = constantCounter(k)
+       diffCounter(kVal, one())
+       introAcc({where: looper, from: acc})
+       introCounterAcc({where: looper, from: kVal})
+       return 
+    }
+
+    const timesCapture = (k, acc, accF) => {
+       const kVal = constantCounter(k)
+       const looper = diffCounter(kVal, one())
+       introAcc({where: looper, from: acc})
+       introCounterAcc({where: looper, from: kVal})
+       introAcc({where: looper, from: kVal})
+    }
 
     
 
