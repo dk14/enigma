@@ -417,6 +417,7 @@
         }
         introAcc({where: looper, from: acc})
         introCounterAcc({where: looper, from: k})
+        introCounterSubtrahend({where: looper, from: one()})
         return looper
     }
 
@@ -433,6 +434,7 @@
         introAcc({where: looper, from: acc})
         introAcc({where: looper, from: kVal})
         introCounterAcc({where: looper, from: kVal})
+        introCounterSubtrahend({where: looper, from: one()})
         return looper
     }
 
