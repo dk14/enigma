@@ -1,0 +1,94 @@
+<html>
+<body></body>
+<script id="enigma-io">
+
+
+    document.body.style.backgroundColor = "black"
+    document.documentElement.style.scrollbarColor = "pink rgba(0,0,0,0)"
+
+    window.render = true
+    
+    const p = () => {
+        const pre = document.createElement("pre")
+        pre.style.userSelect = "none"
+        pre.style.color = "green"
+        document.body.appendChild(pre)
+        return (text, color = "green") => {
+            pre.style.color = color
+            pre.textContent = text + "\n"
+        }
+    }
+</script>
+<script id="enigma-enumeration">
+
+    const odometerStep = (odometer) => {
+
+    }
+
+</script>
+<script id="enigma-machine">
+
+    const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x !== undefined)
+
+    const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
+
+    const sum = (arr) => arr.map(i => curmem[i]).reduce((a,b) => a + b)\
+
+    const column = (matrix, index, N) => matrix.map((row) => row[N - index])
+
+    const setLoopPoints = (index, matrix, mem, N, value) => index(column(matrix).reverse().slice(0, index)).forEach(i => mem[i] = value)
+
+    const step = ({globalState: {input: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem} }, localState: {st: {cursor, prevSt, prevResult, result}}}) => {
+        const curmem = mem[cursor]
+        const curcountmem = counterMem[cursor]
+        const N = curmem.length
+
+        if (result !== undefined) {
+            setLoopPoints(result.curIndex, accPlus, curmem, N, result.value)
+            if (prevResult.counter > result.counter) {
+                setLoopPoints(result.curIndex, counterPlus, curcountmem, N, result.counter)
+            } else {
+                setLoopPoints(result.curIndex, counterPlus, curcountmem, N, prevResult.counter - 1)
+            }
+            
+            return {st: {cursor: curIndex, prevSt: st, prevResult: result}}
+        }
+
+        if (curcountmem[N] === 0n && st.cursor === 0) {
+            return undefined
+        }
+
+        const curIndex = curmem.findIndex((x, i) => 
+            x === undefined && 
+            curcountmem[i] === undefined 
+            && ready(accPlus[i], curmem) 
+            && ready(accMinus[i], curmem)
+            && ready(counterPlus[i], curcountmem)
+            && ready(counterMinus[i], curcountmem))
+
+        if (curIndex === -1) throw "DAG is disconnected"
+
+        const counter = sum(index(counterPlus[curIndex])) - sum(index(counterMinus[curIndex]))
+        const value = sum(index(accPlus[curIndex])) - sum(index(accMinus[curIndex]))
+
+        if (counter === 0 && cursor !== curIndex) {
+            curmem[curIndex] = 0n //gurantees reachability for coverage checks
+        } else {
+            curmem[curIndex] = value
+        }
+
+        curcountmem[curIndex] = counter
+
+        if (cursor === curIndex) return {st: {...prevSt, prevResult: prevSt.result, result: {curIndex, counter, value}}}
+        else if (counter > 0n) {
+            accMem[curIndex] = [...curmem]
+            counterMem[curIndex] = [...curcountmem]
+            const newSt = {cursor: curIndex, prevSt: st}
+        }
+        return {st}
+    }
+
+
+</script>
+
+</html>
