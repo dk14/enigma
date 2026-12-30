@@ -19,55 +19,33 @@
         }
     }
 </script>
+
 <script id="enigma-memoization">
 
-
-
-</script>
-<script id="enigma-program-enumeration">
-
-    const odometerInit = (connectionsN) => Array(connectionsN).fill([0,0,0,0])
-
-    const odometerStep = (odometer, N) => {
-
-        //we check memo for duplicate result - we skip whole prefix
-
-        //we'll also use solver to skip segments
+    const makeKey = ({cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, result}) = {
 
     }
 
-    const matrixStep = ({connectionsN, odometer}, N) => {
 
-    }
 
 </script>
+
 <script id="enigma-machine">
 
     const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x !== undefined)
 
     const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
 
-    const sum = (arr) => arr.map(i => curmem[i]).reduce((a,b) => a + b)
+    const sumIndex = (arr) => arr.map(i => curmem[i]).reduce((a,b) => a + b)
 
     const column = (matrix, index, N) => matrix.map((row) => row[N - index])
 
     const setLoopPoints = (index, matrix, mem, N, value) => index(column(matrix).reverse().slice(0, index)).forEach(i => mem[i] = value)
 
-    const step = ({globalState: {input: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem} }, localState: {st: {cursor, prevSt, prevResult, result}}}) => {
+    const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}}, st: {cursor, prevSt, prevCounter}}) => {
         const curmem = mem[cursor]
         const curcountmem = counterMem[cursor]
         const N = curmem.length
-
-        if (result !== undefined) {
-            setLoopPoints(result.curIndex, accPlus, curmem, N, result.value)
-            if (prevResult.counter > result.counter) {
-                setLoopPoints(result.curIndex, counterPlus, curcountmem, N, result.counter)
-            } else {
-                setLoopPoints(result.curIndex, counterPlus, curcountmem, N, prevResult.counter - 1)
-            }
-            
-            return {st: {cursor: curIndex, prevSt: st, prevResult: result}}
-        }
 
         if (curcountmem[N] === 0n && st.cursor === 0) {
             return undefined
@@ -83,26 +61,131 @@
 
         if (curIndex === -1) throw "DAG is disconnected"
 
-        const counter = sum(index(counterPlus[curIndex])) - sum(index(counterMinus[curIndex]))
-        const value = sum(index(accPlus[curIndex])) - sum(index(accMinus[curIndex]))
+        const counter = sumIndex(index(counterPlus[curIndex])) - sumIndex(index(counterMinus[curIndex]))
+        const value = sumIndex(index(accPlus[curIndex])) - sumIndex(index(accMinus[curIndex]))
 
-        if (counter === 0 && cursor !== curIndex) {
-            curmem[curIndex] = 0n //gurantees reachability for coverage checks
-        } else {
-            curmem[curIndex] = value
+        if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
+
+        const returnToOuterLoop = () => {
+            accMem[curIndex] = Array(N)
+            counterMem[curIndex] = Array(N)
+            accMem[prevSt.cursor] = value
+            counterMem[prevSt.cursor] = 0
+            return prevSt
         }
 
-        curcountmem[curIndex] = counter
+        const continueCurrentLoop = () => {
+            setLoopPoints(curIndex, accPlus, curmem, N, value)
 
-        if (cursor === curIndex) return {st: {...prevSt, prevResult: prevSt.result, result: {curIndex, counter, value}}}
-        else if (counter > 0n) {
+            if (prevCounter > counter) {
+                setLoopPoints(curIndex, counterPlus, curcountmem, N, counter)
+            } else {
+                setLoopPoints(curIndex, counterPlus, curcountmem, N, prevResult.counter - 1)
+            }
+            return {...st, prevCounter: counter}
+        }
+
+        const computeWithoutLoop = () => {
+            curmem[curIndex] = value
+            curcountmem[curIndex] = counter
+            return st
+        }
+
+        const enterInnerLopp = () => {
             accMem[curIndex] = [...curmem]
             counterMem[curIndex] = [...curcountmem]
-            const newSt = {cursor: curIndex, prevSt: st}
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter}
+            return newSt
         }
-        return {st}
+
+        const doNotComputeAndReturnZero = () => {
+            curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
+            return st
+        }
+
+        if (cursor === curIndex) {
+            if (counter === 0) {
+                return returnToOuterLoop()
+            } else {
+                return continueCurrentLoop()
+            }  
+        } else if (counter > 0n) {
+            if (counter === 1n) {
+                return computeWithoutLoop()
+            } else {
+                return enterInnerLopp
+            }
+        } else {
+            return doNotComputeAndReturnZero()
+        }
     }
 
+
+</script>
+<script id="enigma-context">
+    let globalEnigmaCtx = undefined
+
+    const ackuireEnigmaCtx = (N) => {
+        if (!globalEnigmaCtx) {
+            globalEnigmaCtx = {
+                varcounter: 0,
+                cfg: {
+                    accPlus: Array(N).map(_ => Array(N).fill(0)), 
+                    accMinus: Array(N).map(_ => Array(N).fill(0)), 
+                    counterPlus: Array(N).map(_ => Array(N).fill(0)), 
+                    counterMinus: Array(N).map(_ => Array(N).fill(0))
+                }
+            }
+        } else throw "ctx not relased"
+    }
+
+    const releaseEnigmaCtx = (ctx) => {
+        if (ctx === globalEnigmaCtx) globalEnigmaCtx = undefined
+        else throw "wrong context!s"
+    }
+
+</script>
+<script id="enigma-dsl">
+
+     const one = () => 0
+
+    const constant = (x) => sum(Array(x).fill(one()))
+
+    const captureConstant = (variable) => sum(variable)
+
+    const sum = (...vals) => {
+        globalEnigmaCtx.cfg.counterPlus[one()] = 1
+        for(i of vals) {
+            globalEnigmaCtx.cfg.accPlus[i] = 1
+        }
+    }
+
+    const val = () => ++globalEnigmaCtx.counter
+    
+
+</script>
+<script id="enigma-program-enumeration">
+
+    const odometerInit = (connectionsN) => Array(connectionsN).fill([0,0,0,0])
+
+    const odometerStep = (odometer, N) => {
+
+        //we check memo for duplicate result - we skip whole prefix or segment (if mem is in memo)
+
+        //we'll also use solver boosting ATP (through coverage) to skip segments that are equivalent (even if mem is not in memo)
+
+    }
+
+    const odometerToMatrix = (odometer, N) => {
+
+    }
+
+    const matrixStep = ({connectionsN, odometer}, N) => {
+
+    }
+
+</script>
+<script id="enigma-output-enumeration">
 
 </script>
 
