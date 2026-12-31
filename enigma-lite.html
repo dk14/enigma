@@ -604,20 +604,20 @@
         const counterPlus = globalEnigmaCtx.cfg.counterPlus
         const counterMinus = globalEnigmaCtx.cfg.counterMinus
 
-        const render = (val, matrix, isCounter, othermat) => {
+        const render = (v, matrix, isCounter, othermat) => {
             
             let consts = undefined
-            if (isCounter && constants.counterConstants[val] !== undefined) consts = constants.counterConstants[val]
-            if (!isCounter && constants.accConstants[val] !== undefined) consts = constants.accConstants[val]
+            if (isCounter && constants.counterConstants[v] !== undefined) consts = constants.counterConstants[v]
+            if (!isCounter && constants.accConstants[v] !== undefined) consts = constants.accConstants[v]
 
             const loopVars = [
-                ...matrix.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined),
-                ...othermat.map((row, i) => row[val] === undefined ? i : undefined).filter(_ => _ !== undefined),
+                ...matrix.map((row, i) => row[v] === undefined ? i : undefined).filter(_ => _ !== undefined),
+                ...othermat.map((row, i) => row[v] === undefined ? i : undefined).filter(_ => _ !== undefined),
             ]
             
-            if (val === one()) return `<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}1</span>`
+            if (v === one()) return `<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}1</span>`
 
-            return`<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}$${val}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${val === one() ? '...' : loopVars.map(x => '$' + x).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
+            return`<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}$${v}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${v === one() ? '...' : loopVars.map(x => '$' + x).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
         }
 
         const tab = Array(nesting * 4).fill(' ').join('')
@@ -637,7 +637,7 @@
 
         const current = `${tab}<span style='color: pink'>$${val} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
 
-        const deps = new Set([...index(accPlus[val]), ...index(accMinus[val]), ...index(counterPlus[val]), ...index(counterMinus[val])])
+        const deps = new Set([...indexOrAcc(accPlus[val]), ...indexOrAcc(accMinus[val]), ...indexOrAcc(counterPlus[val]), ...indexOrAcc(counterMinus[val])])
 
         const newShownDeps = deps.union(shownDeps)
 
