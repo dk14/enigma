@@ -838,19 +838,26 @@
     const odometerStep = (odometer, N, pos) => {
         if (!pos) pos = odometer.length - 1
 
-        while (true) {
+        while (true) { //todo fix: proper inc
 
-            const [inc, carry] = naiveInc(odometer[pos], N)
+            const [inc, carry] = naiveInc([...odometer[pos]], N)
+            const candidateOdo = [...odometer]
+            candidateOdo[pos] = inc
+
+
             const check = () => 
-                checkOrder(odometer[pos-1], odometer[pos], odometer[pos+1])
-                && validateCfg(odometerToCfg(odometer, N), N)
+                checkOrder(odometer[pos-1], inc, odometer[pos+1])
+                && validateCfg(odometerToCfg(candidateOdo, N), N)
 
             if (carry) {
                 pos--
                 if (pos < 0) return undefined
                 continue
             } else if (!check()) continue
-            else return odometer
+            else {
+                odometer[pos] = inc
+                return odometer
+            }
         }
     }
 
@@ -882,16 +889,17 @@
     const ctx = ackuireEnigmaCtx()
 
     const start = odometerStart(N * 2, N)
-    console.log(start)
+    console.log([...start])
     console.log(publishCfg(start, N))
     //result(show())
 
-    throw "wait"
+    
     const state = odometerStep(start, N)
-    console.log(state)
+    console.log([...state])
+    
     
     console.log(publishCfg(state, N))
-    result(show(0))
+    //result(show())
     releaseEnigmaCtx(ctx)
 
 
