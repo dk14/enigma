@@ -91,7 +91,7 @@
             if (i >= N) return false
             row.forEach((x, j) => {
                 if (j >= N) return false
-                if (j >=i && (x === undefined || x === 1))
+                if (j >= i && (x === undefined || x === 1))
                     return false
             })
         })
@@ -801,10 +801,16 @@
         let attempts = 0
         let pos = 1
         let pick = [...odometer[0]]
+        const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])])
         while (nConnections) {
             attempts++
+            const candidateOdometer = [...odometer, pick]
+            const candidateN = span(candidateOdometer) + 1
+            const candidateCfg = odometerToCfg(candidateOdometer, candidateN)
+            
+
             if (checkOrder(odometer[pos - 1], pick, undefined) 
-                && validateCfg(odometerToCfg(odometer, pos + 1), pos + 1)){
+                && validateCfg(candidateCfg, candidateN)){
 
                 odometer.push(pick)
                 pick = [...pick]
@@ -814,7 +820,9 @@
                 naiveInc(pick, N)
             }
             if (attempts > limit) {
-                console.log(odometerToCfg(odometer, pos + 1), pos + 1)
+                const cfg = odometerToCfg(odometer, span(odometer) + 1)
+                console.log(cfg)
+                console.log(validateCfg(cfg, span(odometer) + 1))
                 throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
             }
             
