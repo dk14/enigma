@@ -480,9 +480,9 @@
     }
 
     const timesCA = (k, acc, accF) => {
-        const kVal = capture(k)
-        const _acc = capture(acc)
-        const res = label(accF(_acc), "aaa")
+        const kVal = label(capture(k), "counter")
+        const _acc = label(capture(acc), "acc")
+        const res = label(accF(_acc), "accnew")
 
         let looper = undefined
         if (isSimpleAddend(res)) {
@@ -617,7 +617,13 @@
             
             if (v === one()) return `<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}1</span>`
 
-            return`<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}$${v}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${v === one() ? '...' : loopVars.map(x => '$' + x).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
+            return`<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}${name(v)}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${v === one() ? '...' : loopVars.map(x => name(x)).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
+        }
+
+        const name = (v) => {
+            if (globalEnigmaCtx.labels && globalEnigmaCtx.labels[v]) {
+                return `'${globalEnigmaCtx.labels[v]}'($${v})`
+            } else return '$' + v
         }
 
         const tab = Array(nesting * 4).fill(' ').join('')
@@ -635,7 +641,7 @@
 
         const expCounter = `${plusesCounter.join("<span style='color: pink'> + </span>")}${minusesCounter.length === 0 ? '' : "<span style='color: pink'> - </span>" + minusesCounter.join("<span style='color: pink'> - </span>")}`
 
-        const current = `${tab}<span style='color: pink'>$${val} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
+        const current = `${tab}<span style='color: pink'>${name(val)} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
 
         const deps = new Set([...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
 
@@ -682,7 +688,6 @@
                 const res = await execute()
                 cmpAssert(res, 2n)
 
-                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -696,7 +701,6 @@
                 const res = await execute()
                 cmpAssert(res, 0n)
 
-                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -710,7 +714,6 @@
                 const res = await execute()
                 cmpAssert(res, 18n)
 
-                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -724,7 +727,6 @@
                 const res = await execute()
                 cmpAssert(res, 12n)
 
-                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
@@ -738,7 +740,6 @@
                 const res = await execute()
                 cmpAssert(res, 8n)
 
-                result(show())
                 releaseEnigmaCtx(ctx)
 
             }
