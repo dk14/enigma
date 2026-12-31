@@ -574,11 +574,11 @@
 
         for (let i = 1; i < globalEnigmaCtx.N; i++) {
             if (isSimpleAddend(i) && index(accPlus[i]).every(j => accConstants[j] !== undefined) && index(accMinus[i]).every(j => accConstants[j] !== undefined)) {
-                accConstants[i] = index(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
+                accConstants[i] = indexOrAcc(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - indexOrAcc(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
             if (isSimpleAddend(i) && index(counterPlus[i]).every(j => counterConstants[j] !== undefined) && index(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
-                counterConstants[i] = index(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
+                counterConstants[i] = indexOrAcc(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - indexOrAcc(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
         }
@@ -731,7 +731,7 @@
                 const c = label(exp(a, b), "c")
 
                 const res = await execute()
-                cmpAssert(res, 82n)
+                cmpAssert(res, 8n)
 
                 result(show())
                 releaseEnigmaCtx(ctx)
