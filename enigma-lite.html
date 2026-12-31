@@ -90,15 +90,16 @@
         mat.forEach((row, i) => {
             row.forEach((x, j) => {
                 if (j >=i && (x === undefined || x === 1))
-                    throw "not a DAG"
+                    return false
             })
         })
+        return true
     }
 
     const validateCfg = () => {
-        validateMatrix(globalEnigmaCtx.cfg.accPlus)
-        validateMatrix(globalEnigmaCtx.cfg.accMinus)
-        validateMatrix(globalEnigmaCtx.cfg.counterPlus)
+        return validateMatrix(globalEnigmaCtx.cfg.accPlus) &&
+        validateMatrix(globalEnigmaCtx.cfg.accMinus) &&
+        validateMatrix(globalEnigmaCtx.cfg.counterPlus) &&
         validateMatrix(globalEnigmaCtx.cfg.accMinus)
     }
 
@@ -244,7 +245,7 @@
         let frame = initialSt
         let frameCount = 0
 
-        validateCfg()
+        if (!validateCfg()) throw "not a DAG"
 
         const trace = []
         globalEnigmaCtx.trace = trace
