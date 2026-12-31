@@ -908,12 +908,11 @@
 
         await (new Promise(c => setTimeout(c, 2000)))
         while(pn < 300) {
-            await (new Promise(c => setTimeout(c, 1000)))
+            await (new Promise(c => setTimeout(c, 100)))
             
             const ctx = ackuireEnigmaCtx()
             state = odometerStep(state, N)
             if (!state) break
-            console.log([...state])
             
 
             publishCfg(state, N)
