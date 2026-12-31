@@ -73,10 +73,13 @@ Test cases:
 
 Enigma has DSL for test cases. In [`index.html`](https://enigma.doomsdayexplorer.online/index.html)
 
+<img title="a title" alt="Alt text" src="./dsl.png">
+
 Extras: 
 
 -  [`trng.html`](https://enigma.doomsdayexplorer.online/trng.html) contains typical TRNG replica, abstracting from physical parameters. 
 Enigma is expected to find this replica fast, given proper simplicity control.
+- enigma-light [`enigma-light.html`](https://enigma.doomsdayexplorer.online/enigma-light.html)
 - see SAT-solver below
 
 P.S. No AI was used to write the apps.
