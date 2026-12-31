@@ -637,13 +637,13 @@
 
         const current = `${tab}<span style='color: pink'>$${val} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
 
-        const deps = new Set([...indexOrAcc(accPlus[val]), ...indexOrAcc(accMinus[val]), ...indexOrAcc(counterPlus[val]), ...indexOrAcc(counterMinus[val])])
+        const deps = new Set([...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
 
-        const newShownDeps = deps.union(shownDeps)
 
         const rawDeps = [...deps].filter(d => d !== 0 && !shownDeps.has(d))
 
-        const renderDeps = rawDeps.map(dep => `${show(dep, nesting + 1, constants, newShownDeps)}`).join("\n")
+        deps.forEach(d => shownDeps.add(d))
+        const renderDeps = rawDeps.map(dep => `${show(dep, nesting + 1, constants, shownDeps)}`).join("\n")
 
         if (rawDeps.length > 0) {
             return `${current}\n${tab}  <span style='color: cyan'>where:</span>\n${renderDeps}`
