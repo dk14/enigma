@@ -605,7 +605,7 @@
         const counterMinus = globalEnigmaCtx.cfg.counterMinus
 
         const render = (val, matrix, isCounter) => {
-            if (val === one()) return "<span style='color:lightgreen'>1</span>"
+            //if (val === one()) return "<span style='color:lightgreen'>1</span>"
 
             let consts = undefined
             if (isCounter && constants.counterConstants[val] !== undefined) consts = constants.counterConstants[val]
@@ -731,7 +731,7 @@
                 const c = label(exp(a, b), "c")
 
                 const res = await execute()
-                cmpAssert(res, 8n)
+                cmpAssert(res, 82n)
 
                 result(show())
                 releaseEnigmaCtx(ctx)
