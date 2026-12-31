@@ -752,6 +752,25 @@
 
     const MATRIX_NAMES = [undefined, "accPlus", "accMinus", "counterPlus", "counterMinus"]
 
+
+    const checkOrder = (left, middle, right) => {
+        const toStruct = p => {
+            const [m, row, col, isLoop] = p
+            return {m, row, col, isLoop}
+        }
+    }
+
+    const odometerStart = (nConnections) => {
+        const firstPick = []
+
+    }
+
+
+
+    const odometerStep = (odometer, N, pos) => {
+        
+    }
+
     const odometerToCfg = (connections, N) => {
         const cfg = {
             accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
