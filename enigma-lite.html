@@ -816,14 +816,20 @@
                 pos++
                 nConnections--
             } else {
-                naiveInc(pick, N)
+                const [res, carry] = naiveInc(pick, N)
+                if (carry) {
+                    const cfg = odometerToCfg(odometer, span(odometer) + 1)
+                    console.log(cfg)
+                    console.log(validateCfg(cfg, span(odometer) + 1))
+                    console.log(validateMatrix(cfg.accPlus, span(odometer) + 1, true))
+                    throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
+
+                }
+                pick = res
             }
             if (attempts > limit) {
-                const cfg = odometerToCfg(odometer, span(odometer) + 1)
-                console.log(cfg)
-                console.log(validateCfg(cfg, span(odometer) + 1))
-                console.log(validateMatrix(cfg.accPlus, span(odometer) + 1, true))
-                throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
+                throw "too many attempts"
+                
             }
             
         }
