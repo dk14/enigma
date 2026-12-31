@@ -87,14 +87,13 @@
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
     const validateMatrix = (mat, N) => {
-        mat.forEach((row, i) => {
+        for([i, row] of mat.entries()){
             if (i >= N) return false
-            row.forEach((x, j) => {
+            for ([j, x] of row.entries()) {
                 if (j >= N) return false
-                if (j >= i && (x === undefined || x === 1))
-                    return false
-            })
-        })
+                if (j >= i && (x === undefined || x === 1)) return false
+            }
+        }
         return true
     }
 
@@ -823,6 +822,7 @@
                 const cfg = odometerToCfg(odometer, span(odometer) + 1)
                 console.log(cfg)
                 console.log(validateCfg(cfg, span(odometer) + 1))
+                console.log(validateMatrix(cfg.accPlus, span(odometer) + 1, true))
                 throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
             }
             
