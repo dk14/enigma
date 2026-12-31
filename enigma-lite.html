@@ -573,12 +573,12 @@
         const counterConstants = [1n, ...Array(N - 1).fill(undefined)]
 
         for (let i = 1; i < globalEnigmaCtx.N; i++) {
-            if (isSimpleAddend(i) && indexOrAcc(accPlus[i]).every(j => accConstants[j] !== undefined) && indexOrAcc(accMinus[i]).every(j => accConstants[j] !== undefined)) {
-                accConstants[i] = indexOrAcc(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - indexOrAcc(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
+            if (isSimpleAddend(i) && indexOrAcc(accPlus[i]).every(j => accConstants[j] !== undefined) && index(accMinus[i]).every(j => accConstants[j] !== undefined)) {
+                accConstants[i] = indexOrAcc(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
-            if (isSimpleAddend(i) && indexOrAcc(counterPlus[i]).every(j => counterConstants[j] !== undefined) && indexOrAcc(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
-                counterConstants[i] = indexOrAcc(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - indexOrAcc(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
+            if (isSimpleAddend(i) && indexOrAcc(counterPlus[i]).every(j => counterConstants[j] !== undefined) && index(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
+                counterConstants[i] = indexOrAcc(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
             }
 
         }
