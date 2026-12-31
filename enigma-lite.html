@@ -784,7 +784,7 @@
 
         const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
         const cmp = (a,b) => 
-            a.row === b.row ? (a.col === b.col ? a.col < b.col: true) : (a.row < b.row)
+            a.row === b.row ? (a.col === b.col ? a.col < b.col: a.isLoop === b.isLoop ? a.isLoop < b.isLoop : true) : (a.row < b.row)
 
         if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
 
