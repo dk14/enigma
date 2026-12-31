@@ -838,23 +838,27 @@
     const odometerStep = (odometer, N, pos) => {
         if (!pos) pos = odometer.length - 1
 
+        const candidateOdo = [...odometer]
+
         while (true) { //todo fix: proper inc
 
-            const [inc, carry] = naiveInc([...odometer[pos]], N)
-            const candidateOdo = [...odometer]
+            const [inc, carry] = naiveInc([...candidateOdo[pos]], N)
             candidateOdo[pos] = inc
 
 
             const check = () => 
-                checkOrder(odometer[pos-1], inc, odometer[pos+1])
+                checkOrder(candidateOdo[pos-1], inc, candidateOdo[pos+1])
                 && validateCfg(odometerToCfg(candidateOdo, N), N)
 
             if (carry) {
+                console.log('-')
                 pos--
                 if (pos < 0) return undefined
                 continue
-            } else if (!check()) continue
-            else {
+            } else if (!check()) {
+                console.log('+')
+                continue
+            } else {
                 odometer[pos] = inc
                 return odometer
             }
@@ -883,24 +887,40 @@
 
 </script>
 <script id="enigma-program-enumeration-tests">
-    console.log("tests")
+    console.log("tests");
 
-    const N = 10
-    const ctx = ackuireEnigmaCtx()
+    (async () => {
+        const N = 5
+        const ctx = ackuireEnigmaCtx()
 
-    const start = odometerStart(N * 2, N)
-    console.log([...start])
-    console.log(publishCfg(start, N))
-    //result(show())
+        const start = odometerStart(N * 2, N)
+        console.log([...start])
+        console.log(publishCfg(start, N))
 
-    
-    const state = odometerStep(start, N)
-    console.log([...state])
-    
-    
-    console.log(publishCfg(state, N))
-    //result(show())
-    releaseEnigmaCtx(ctx)
+        
+        let state = start
+        let pn = 0
+
+        while(pn < 300) {
+            await (new Promise(c => setTimeout(c, 1000)))
+            state = odometerStep(state, N)
+            console.log([...state])
+            publishCfg(state, N)
+            result(show())
+            pn++
+        }
+        
+        
+        console.log([...state])
+        
+        
+        console.log()
+        //
+        releaseEnigmaCtx(ctx)
+
+    })()
+
+   
 
 
 
