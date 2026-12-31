@@ -80,7 +80,7 @@
         [...row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined),
         ...nrow.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)]
 
-    const ready = (row, mem) => index(row).every(i => mem[i] !== undefined)
+    const ready = (row, mem) => indexAndAcc(row).every(i => mem[i] !== undefined)
 
     const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b, 0n)
 
@@ -88,10 +88,13 @@
 
     const noCounter = (cfg, curIndex) => indexOrAcc(cfg.counterPlus[curIndex]).length === 0 && index(cfg.counterPlus[curIndex]).length === 0
 
-    const validateMatrix = (mat, N) => {
+    const minZero = (res) => res < 0n ? 0n : res
+
+    const validateMatrix = (mat, N, log=false) => {
         for([i, row] of mat.entries()){
             if (i >= N) return false
             for ([j, x] of row.entries()) {
+                if (log) console.log(`${i} ${j} ${x}`)
                 if (j >= N) return false
                 if (j >= i && (x === undefined || x === 1)) return false
             }
@@ -106,7 +109,7 @@
         return validateMatrix(cfg.accPlus, N) &&
         validateMatrix(cfg.accMinus, N) &&
         validateMatrix(cfg.counterPlus, N) &&
-        validateMatrix(cfg.accMinus, N) &&
+        validateMatrix(cfg.counterMinus, N) &&
         allDeps(N-1, cfg).size === N
     }
 
@@ -151,11 +154,13 @@
             && ready(counterMinus[i], curcountmem))
 
         if (curIndex === -1) {
-            throw "DAG is disconnected"
+            console.log(globalEnigmaCtx)
+            const i = curmem.findIndex((x, i) => x === undefined && curcountmem[i] === undefined)
+            throw `DAG is disconnected for ${i} ${ready(accPlus[i], curmem) ? '' : 'accplus'}${ready(accMinus[i], curmem) ? '': 'accminus'}${ready(counterPlus[i], curcountmem) ? '' : 'counter-plus'}${ready(counterMinus[i], curcountmem) ? '': 'counterminus'}`
         }
 
-        const counter = sumIndex(indexOrAcc(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem)
-        const value = sumIndex(indexOrAcc(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem)
+        const counter = minZero(sumIndex(indexOrAcc(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem))
+        const value = minZero(sumIndex(indexOrAcc(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem))
 
         if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
 
@@ -900,11 +905,11 @@
     console.log("tests");
 
     (async () => {
-        const N = 7
+        const N = 8
 
         const ctx = ackuireEnigmaCtx(N)
 
-        const start = odometerStart(N, N)
+        const start = odometerStart(N + 5, N)
         publishCfg(start, N)
 
         releaseEnigmaCtx(ctx)
