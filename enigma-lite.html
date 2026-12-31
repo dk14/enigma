@@ -750,8 +750,11 @@
 </script>
 <script id="enigma-program-enumeration">
 
-    const MATRIX_NAMES = [undefined, "accPlus", "accMinus", "counterPlus", "counterMinus"]
+    const MATRIX_NAMES = ["accPlus", "accMinus", "counterPlus", "counterMinus"]
 
+    const naiveInc = (p, N) => {
+        const limits = [4, N, N, 2]
+    }
 
     const checkOrder = (left, middle, right) => {
         const toStruct = p => {
