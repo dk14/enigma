@@ -641,7 +641,7 @@
 
         const expCounter = `${plusesCounter.join("<span style='color: pink'> + </span>")}${minusesCounter.length === 0 ? '' : "<span style='color: pink'> - </span>" + minusesCounter.join("<span style='color: pink'> - </span>")}`
 
-        const current = `${tab}<span style='color: deeppink'>${name(val)} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
+        const current = `${tab}<span style='color: hotpink'>${name(val)} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while'}</span> ${expCounter}`
 
         const deps = new Set([...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
 
