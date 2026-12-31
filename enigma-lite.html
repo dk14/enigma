@@ -101,7 +101,9 @@
         return validateMatrix(globalEnigmaCtx.cfg.accPlus) &&
         validateMatrix(globalEnigmaCtx.cfg.accMinus) &&
         validateMatrix(globalEnigmaCtx.cfg.counterPlus) &&
-        validateMatrix(globalEnigmaCtx.cfg.accMinus)
+        validateMatrix(globalEnigmaCtx.cfg.accMinus) &&
+        allDeps(globalEnigmaCtx.N-1).size === globalEnigmaCtx.N
+       
     }
 
     const allDeps = (v) => {
