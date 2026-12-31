@@ -800,7 +800,7 @@
         nConnections--
         let attempts = 0
         let pos = 1
-        let pick = [0,0,0,0]
+        let pick = [...odometer[0]]
         while (nConnections) {
             attempts++
             if (checkOrder(odometer[pos - 1], pick, undefined) 
