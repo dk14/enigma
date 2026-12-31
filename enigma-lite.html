@@ -909,7 +909,7 @@
 
         const ctx = ackuireEnigmaCtx(N)
 
-        const start = odometerStart(N + 5, N)
+        const start = odometerStart(N + 1, N)
         publishCfg(start, N)
 
         releaseEnigmaCtx(ctx)
@@ -929,7 +929,11 @@
             publishCfg(state, N)
             const res = await execute()
 
-            result(show() + `\n = ${res}`)
+            if (res > 0) {
+                result(show() + `\n = ${res}`)
+
+            }
+
             //console.log(globalEnigmaCtx)
  
             releaseEnigmaCtx(ctx)
