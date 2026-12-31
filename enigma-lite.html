@@ -924,12 +924,8 @@
             publishCfg(state, N)
             const res = await execute()
 
-
-            if (show().includes("+")) {
-                result(show() + `\n = ${res}`)
-                console.log(globalEnigmaCtx)
-
-            }
+            result(show() + `\n = ${res}`)
+            //console.log(globalEnigmaCtx)
  
             releaseEnigmaCtx(ctx)
 
