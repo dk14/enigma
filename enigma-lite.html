@@ -840,6 +840,8 @@
 
         const candidateOdo = [...odometer]
 
+        const posOrig = pos
+
         while (true) { //todo fix: proper inc-carry
 
             const [inc, carry] = naiveInc([...candidateOdo[pos]], N)
@@ -856,6 +858,7 @@
                 if (pos < 0) return undefined
                 continue
             } else if (!check()) {
+                pos = posOrig
                 //console.log('+')
                 continue
             } else {
