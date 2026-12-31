@@ -777,7 +777,7 @@
         
     }
 
-    const odometerStart = (nConnections) => {
+    const odometerStart = (nConnections, N) => {
         const odometer = [[0,0,0,0]]
         nConnections--
         let pos = 1
@@ -787,7 +787,7 @@
                 odometer.push(pick)
                 pos++
             } else {
-                naiveInc(pick)
+                naiveInc(pick, N)
             }
             nConnections--
         }
