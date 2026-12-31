@@ -754,13 +754,23 @@
 
     const naiveInc = (p, N) => {
         const limits = [4, N, N, 2]
+
+        return [p, false]
     }
 
     const checkOrder = (left, middle, right) => {
         const toStruct = p => {
+            if (!p) return undefined
             const [m, row, col, isLoop] = p
             return {m, row, col, isLoop}
         }
+
+        const cmp = (a,b) => 
+            a.row === b.row ? (a.col === b.col ? a.col < b.col: true) : (a.row < b.row)
+            
+        const l = toStruct(left), m = toStruct(middle), r = toStruct(right)
+        return l & r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
+        
     }
 
     const odometerStart = (nConnections) => {
@@ -768,10 +778,15 @@
 
     }
 
-
-
     const odometerStep = (odometer, N, pos) => {
-        
+        while (true) {
+            const [inc, carry] = naiveInc(odometer[pos])
+            if (carry) {
+                pos--
+                continue
+            } else if (!checkOrder(odometer[pos-1], odometer[pos], odometer[pos+1])) continue
+            else return odometer
+        }
     }
 
     const odometerToCfg = (connections, N) => {
