@@ -245,7 +245,7 @@
         let frame = initialSt
         let frameCount = 0
 
-        if (!validateCfg()) throw "not a DAG"
+        if (!validateCfg()) throw "not a connected DAG"
 
         const trace = []
         globalEnigmaCtx.trace = trace
