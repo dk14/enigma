@@ -620,13 +620,13 @@
         const tab = Array(nesting * 4).fill(' ').join('')
 
         const pluses = indexOrAcc(accPlus[val]).map(x => render(x, accPlus, false))
-        const minuses = indexOrAcc(accMinus[val]).map(x => render(x, accMinus, false))
+        const minuses = index(accMinus[val]).map(x => render(x, accMinus, false))
 
         
         const exp = `${pluses.join("<span style='color: pink'> + </span>")}${minuses.length === 0 ? '' : "<span style='color: pink'> - </span>" + minuses.join("<span style='color: pink'> - </span>")}`
 
         const plusesCounterRaw = indexOrAcc(counterPlus[val])
-        const minusesCounterRaw = indexOrAcc(counterMinus[val])
+        const minusesCounterRaw = index(counterMinus[val])
         const plusesCounter = plusesCounterRaw.map(x => render(x, counterPlus, true))
         const minusesCounter = minusesCounterRaw.map(x => render(x, counterMinus, true))
 
