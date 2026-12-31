@@ -86,9 +86,11 @@
 
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
 
-    const validateMatrix = (mat) => {
+    const validateMatrix = (mat, N) => {
         mat.forEach((row, i) => {
+            if (i >= N) return false
             row.forEach((x, j) => {
+                if (j >= N) return false
                 if (j >=i && (x === undefined || x === 1))
                     return false
             })
@@ -100,10 +102,10 @@
         if (!cfg) cfg = globalEnigmaCtx.cfg
         if (!N) N = globalEnigmaCtx.N
 
-        return validateMatrix(cfg.accPlus) &&
-        validateMatrix(cfg.accMinus) &&
-        validateMatrix(cfg.counterPlus) &&
-        validateMatrix(cfg.accMinus) &&
+        return validateMatrix(cfg.accPlus, N) &&
+        validateMatrix(cfg.accMinus, N) &&
+        validateMatrix(cfg.counterPlus, N) &&
+        validateMatrix(cfg.accMinus, N) &&
         allDeps(N-1, cfg).size === N
     }
 
@@ -813,7 +815,7 @@
             }
             if (attempts > limit) {
                 console.log(odometerToCfg(odometer, pos + 1), pos + 1)
-                throw "cannot satisfy, partial: " + odometer + " last pick: " + pick
+                throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
             }
             
         }
