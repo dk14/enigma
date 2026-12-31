@@ -55,8 +55,8 @@
                 }
             }
 
-            globalEnigmaCtx.mem.accMem[0] = [1n]
-            globalEnigmaCtx.mem.counterMem[0] = [1n]
+            globalEnigmaCtx.mem.accMem[0][0] = 1n
+            globalEnigmaCtx.mem.counterMem[0][0] = 1n
             return globalEnigmaCtx
         } else throw "ctx not relased"
     }
@@ -85,6 +85,8 @@
     const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b, 0n)
 
     const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
+
+    const noCounter = (cfg, curIndex) => indexOrAcc(cfg.counterPlus[curIndex]).length === 0 && index(cfg.counterPlus[curIndex]).length === 0
 
     const validateMatrix = (mat, N) => {
         for([i, row] of mat.entries()){
@@ -130,6 +132,7 @@
 
     const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
         const st = {cursor, prevSt, prevCounter}
+        const cfg = {accPlus, accMinus, counterPlus, counterMinus}
 
         let curmem = accMem[cursor]
         let curcountmem = counterMem[cursor]
@@ -227,14 +230,15 @@
             return {...prevSt, info: `returnToOuterLoop $${curIndex}  c=${counter} v=${value}`}
         }
 
+
         if (cursor === curIndex) {
             if (counter <= 0) {
                 return returnToOuterLoop()
             } else {
                 return continueCurrentLoop()
             }  
-        } else if (counter > 0n) {
-            if (counter === 1n) {
+        } else if (counter > 0n || noCounter(cfg, curIndex)) {
+            if (counter === 1n || noCounter(cfg, curIndex)) {
                 return computeWithoutLoop()
             } else {
                 return enterInnerLoop()
@@ -250,7 +254,10 @@
         let frame = initialSt
         let frameCount = 0
 
-        if (!validateCfg()) throw "not a connected DAG"
+        if (!validateCfg()) {
+            console.log(globalEnigmaCtx)
+            throw "not a connected DAG"
+        }
 
         const trace = []
         globalEnigmaCtx.trace = trace
@@ -339,7 +346,7 @@
 
     const listCounterSubtrahends = (where) => index(globalEnigmaCtx.cfg.counterMinus[where])
 
-    const isSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1 || globalEnigmaCtx.cfg.counterMinus[val][one()] === undefined && globalEnigmaCtx.cfg.counterMinus[val].filter(x => x === undefined).length === 1
+    const isSimpleAddend = (val) => noCounter(globalEnigmaCtx.cfg, val) || globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1 || globalEnigmaCtx.cfg.counterMinus[val][one()] === undefined && globalEnigmaCtx.cfg.counterMinus[val].filter(x => x === undefined).length === 1
 
     const isAcc = (val) => globalEnigmaCtx.cfg.counterPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.accPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined)
 
@@ -893,11 +900,11 @@
     console.log("tests");
 
     (async () => {
-        const N = 5
+        const N = 7
 
-        const ctx = ackuireEnigmaCtx()
+        const ctx = ackuireEnigmaCtx(N)
 
-        const start = odometerStart(N * 2, N)
+        const start = odometerStart(N, N)
         publishCfg(start, N)
 
         releaseEnigmaCtx(ctx)
@@ -910,13 +917,20 @@
         while(pn < 300) {
             await (new Promise(c => setTimeout(c, 100)))
             
-            const ctx = ackuireEnigmaCtx()
+            const ctx = ackuireEnigmaCtx(N)
             state = odometerStep(state, N)
             if (!state) break
-            
 
             publishCfg(state, N)
-            result(show())
+            const res = await execute()
+
+
+            if (show().includes("+")) {
+                result(show() + `\n = ${res}`)
+                console.log(globalEnigmaCtx)
+
+            }
+ 
             releaseEnigmaCtx(ctx)
 
             pn++
