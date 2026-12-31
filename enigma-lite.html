@@ -840,7 +840,7 @@
 
         const candidateOdo = [...odometer]
 
-        while (true) { //todo fix: proper inc
+        while (true) { //todo fix: proper inc-carry
 
             const [inc, carry] = naiveInc([...candidateOdo[pos]], N)
             candidateOdo[pos] = inc
