@@ -96,17 +96,20 @@
         return true
     }
 
-    const validateCfg = () => {
-        return validateMatrix(globalEnigmaCtx.cfg.accPlus) &&
-        validateMatrix(globalEnigmaCtx.cfg.accMinus) &&
-        validateMatrix(globalEnigmaCtx.cfg.counterPlus) &&
-        validateMatrix(globalEnigmaCtx.cfg.accMinus) &&
-        allDeps(globalEnigmaCtx.N-1).size === globalEnigmaCtx.N
+    const validateCfg = (cfg, N) => {
+        if (!cfg) cfg = globalEnigmaCtx.cfg
+        if (!N) N = globalEnigmaCtx.N
+
+        return validateMatrix(cfg.accPlus) &&
+        validateMatrix(cfg.accMinus) &&
+        validateMatrix(cfg.counterPlus) &&
+        validateMatrix(cfg.accMinus) &&
+        allDeps(N-1, cfg).size === N
     }
 
-    const allDeps = (v) => {
+    const allDeps = (v, cfg) => {
         const seen = new Set([v])
-        const c = globalEnigmaCtx.cfg
+        const c = cfg ?? globalEnigmaCtx.cfg
 
         const getfront = (v) => [
             ...indexAndAcc(c.accPlus[v]), 
@@ -665,10 +668,9 @@
 
 </script>
 <script id="enigma-dsl-tests">
+    const result = p()
     const runTests = async () => {
         try {
-
-            const result = p()
 
             const cmpAssert = (a, b) => {
                 if (a !== b) {
@@ -767,6 +769,7 @@
         else if (p[1] + 1 < limits[1]) p[1]++
         else if (p[0] + 1 < limits[0]) p[0]++
         else return [[0,0,0,0], true]
+
         return [p, false]
     }
 
@@ -777,56 +780,107 @@
             return {m, row, col, isLoop}
         }
 
+        const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
         const cmp = (a,b) => 
             a.row === b.row ? (a.col === b.col ? a.col < b.col: true) : (a.row < b.row)
 
+        if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
+
         const l = toStruct(left), m = toStruct(middle), r = toStruct(right)
-        return l & r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
+        return l && r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
         
     }
 
+
+    const limit = 30
     const odometerStart = (nConnections, N) => {
-        const odometer = [[0,0,0,0]]
+        const odometer = [[0,1,0,0]]
         nConnections--
+        let attempts = 0
         let pos = 1
         let pick = [0,0,0,0]
         while (nConnections) {
-            if (checkOrder(odometer[pos - 1], pick, undefined)){
+            attempts++
+            if (checkOrder(odometer[pos - 1], pick, undefined) 
+                && validateCfg(odometerToCfg(odometer, pos + 1), pos + 1)){
+
                 odometer.push(pick)
+                pick = [...pick]
                 pos++
+                nConnections--
             } else {
                 naiveInc(pick, N)
             }
-            nConnections--
+            if (attempts > limit) {
+                console.log(odometerToCfg(odometer, pos + 1), pos + 1)
+                throw "cannot satisfy, partial: " + odometer + " last pick: " + pick
+            }
+            
         }
-        return odometer
+
+        return [...odometer]
     }
 
     const odometerStep = (odometer, N, pos) => {
+        if (!pos) pos = odometer.length - 1
+
         while (true) {
-            const [inc, carry] = naiveInc(odometer[pos])
+
+            const [inc, carry] = naiveInc(odometer[pos], N)
+            const check = () => 
+                checkOrder(odometer[pos-1], odometer[pos], odometer[pos+1])
+                && validateCfg(odometerToCfg(odometer, N), N)
+
             if (carry) {
                 pos--
+                if (pos < 0) return undefined
                 continue
-            } else if (!checkOrder(odometer[pos-1], odometer[pos], odometer[pos+1])) continue
+            } else if (!check()) continue
             else return odometer
         }
     }
 
-    const odometerToCfg = (connections, N) => {
+    const odometerToCfg = (odometer, N) => {
+        if (!odometer) throw "odometer exhausted"
         const cfg = {
             accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
             accMinus:     Array(N).fill(undefined).map(() => Array(N).fill(0)),
             counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
             counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
         }
-        for (const [m, row, col, isLoop] of connections)
+        for (const [m, row, col, isLoop] of odometer)
             cfg[MATRIX_NAMES[m]][row][col] = isLoop ? undefined : 1
+        return cfg
+    }
+
+    const publishCfg = (odometer, N) => {
+        const cfg = odometerToCfg(odometer, N)
+        globalEnigmaCtx.cfg = cfg
+        globalEnigmaCtx.N = N
         return cfg
     }
 
 </script>
 <script id="enigma-program-enumeration-tests">
+    console.log("tests")
+
+    const N = 10
+    const ctx = ackuireEnigmaCtx()
+
+    const start = odometerStart(N * 2, N)
+    console.log(start)
+    console.log(publishCfg(start, N))
+    result(show())
+
+    throw "wait"
+    const state = odometerStep(start, N)
+    console.log(state)
+    
+    console.log(publishCfg(state, N))
+    result(show(0))
+    releaseEnigmaCtx(ctx)
+
+
 
 </script>
 <script id="enigma-output-enumeration">
