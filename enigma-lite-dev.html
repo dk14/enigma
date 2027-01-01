@@ -1011,7 +1011,7 @@
         return out;
     }
 
-    const predict = async (prefix, limit, minlength) => {
+    const predict = async (prefix, limit, minlength, interrupt) => {
 
         await (new Promise(c => setTimeout(c, 2000)))
 
@@ -1055,7 +1055,7 @@
             while(true) {
                 await (new Promise(c => setTimeout(c, 0)))
                 
-                
+                if (interrupt && interrupt.interrupted) return undefined
                 state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, 100000)
 
                 memo ? memo.get("ctx").finished = false : {}
