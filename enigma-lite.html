@@ -848,16 +848,15 @@
     }
 
     const odometerStep = async (odometer, N, pos, seen) => {
+        odometer = [...odometer]
         if (!pos) pos = odometer.length - 1
-
-        const candidateOdo = [...odometer]
 
         const posOrig = pos
 
         while (true) { //todo fix: proper inc-carry
 
-            const [inc, carry] = naiveInc([...candidateOdo[pos]], N)
-            candidateOdo[pos] = inc
+            const [inc, carry] = naiveInc(odometer[pos], N)
+            odometer[pos] = inc
 
 
             const checkUniqueness = async (odo) => !seen ? true : (() => {
@@ -875,8 +874,8 @@
             })()
 
             const check = () => 
-                checkOrder(candidateOdo[pos-1], inc, candidateOdo[pos+1])
-                && validateCfg(odometerToCfg(candidateOdo, N), N)
+                checkOrder(odometer[pos-1], inc, odometer[pos+1])
+                && validateCfg(odometerToCfg(odometer, N), N)
 
             if (carry) {
                 //console.log('-')
@@ -889,7 +888,7 @@
                 continue
             } else {
                 odometer[pos] = inc
-                return odometer
+                return [...odometer]
             }
         }
     }
