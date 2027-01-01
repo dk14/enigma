@@ -212,6 +212,9 @@
             const accLoopPoints = loopPointIndex(accPlus[curIndex], accMinus[curIndex])
             const counterLoopPoints = loopPointIndex(counterPlus[curIndex], counterMinus[curIndex])
 
+            if (counterLoopPoints.length === 0) {
+                return returnToOuterLoop()
+            }
             const filters = (x, i) => {
                 const deps = allDeps(i)
                 return accLoopPoints.some(p => deps.has(p)) ? undefined : x
@@ -232,6 +235,7 @@
 
             const counterIndexComplementary = checkNoFullOverlap ? counterLoopPoints.filter(j => accPlus[curIndex][j] !== undefined  && counterMinus[curIndex][j] !== undefined) : []
 
+
             if (counter < prevCounter) { 
                 setAll(counterLoopPoints, curcountmem, counter)
                 setAll(counterIndexComplementary, curmem, counter)
@@ -239,7 +243,7 @@
             } else {
                 setAll(counterLoopPoints, curcountmem, prevCounter - 1n)
                 setAll(counterIndexComplementary, curmem, prevCounter - 1n)
-                return {...st, prevCounter: counter - 1n, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
+                return {...st, prevCounter: prevCounter - 1n, info: `continueCurrentLoop-- $${curIndex} c=${counter} v=${value} ${counterLoopPoints.map(x => curmem[x])}`}
             }
             
         }
@@ -254,7 +258,7 @@
 
 
         if (cursor === curIndex) {
-            if (counter <= 0) {
+            if (counter <= 0 || prevCounter <= 0) {
                 return returnToOuterLoop()
             } else {
                 return continueCurrentLoop()
@@ -272,7 +276,7 @@
 
     const initialSt = {cursor: 0}
 
-    const execute = async (frameLimit = 1000, traceLimit = 500, reportFrames = () => {}) => {
+    const execute = async (frameLimit = 500, traceLimit = 500, reportFrames = () => {}) => {
         let frame = initialSt
         let frameCount = 0
 
@@ -292,7 +296,10 @@
                 frame = step({st: frame})
                 trace.push(frame)
                 if (trace.length > traceLimit) trace.shift()
-                if (++frameCount > frameLimit && frameLimit !== -1) throw "framelimit"
+                if (++frameCount > frameLimit && frameLimit !== -1) {
+                    console.log(globalEnigmaCtx)
+                    throw "framelimit"
+                }
             } catch (e) {
                 console.log(frame)
                 throw e
@@ -977,7 +984,7 @@
 
         await (new Promise(c => setTimeout(c, 2000)))
 
-        const isMemo = false
+        const isMemo = true
         const memo = isMemo ? new Map() : undefined
 
         let N = 13
@@ -990,7 +997,7 @@
 
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
-            const start = odometerStart(N + 1, N)
+            const start = odometerStart(N + 4, N)
             publishCfg(start, N)
             releaseEnigmaCtx(ctx)
 
