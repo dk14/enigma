@@ -847,7 +847,7 @@
         return [...odometer]
     }
 
-    const odometerStep = (odometer, N, pos) => {
+    const odometerStep = async (odometer, N, pos, seen) => {
         if (!pos) pos = odometer.length - 1
 
         const candidateOdo = [...odometer]
@@ -859,6 +859,20 @@
             const [inc, carry] = naiveInc([...candidateOdo[pos]], N)
             candidateOdo[pos] = inc
 
+
+            const checkUniqueness = async (odo) => !seen ? true : (() => {
+                
+                const checkVarAmount = (program) => {
+                    //todo if other program has less vars - then this one is copying result
+                    
+                    return true
+                }
+                const ctx = ackuireEnigmaCtx(N)
+                publishCfg(odo)
+                const res = execute()
+                releaseEnigmaCtx(ctx)
+                return !seen.has(res) || checkVarAmount(seen.get(res))
+            })()
 
             const check = () => 
                 checkOrder(candidateOdo[pos-1], inc, candidateOdo[pos+1])
@@ -920,10 +934,10 @@
 
         await (new Promise(c => setTimeout(c, 2000)))
         while(pn < 300) {
-            await (new Promise(c => setTimeout(c, 100)))
+            await (new Promise(c => setTimeout(c, 50)))
             
             const ctx = ackuireEnigmaCtx(N)
-            state = odometerStep(state, N)
+            state = await odometerStep(state, N)
             if (!state) break
 
             publishCfg(state, N)
