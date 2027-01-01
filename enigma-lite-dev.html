@@ -874,6 +874,7 @@
 
             const checkUniqueness = async (odo, N) => !seen ? true : (async () => {
                 //todo: check at all positions, move pos to failed position
+                //todo: check captures explicitly?
 
                 if(!seen.get("ctx")) {
                     seen.set("ctx", {hits: 0, entries: 0})
