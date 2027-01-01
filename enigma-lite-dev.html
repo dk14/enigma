@@ -272,7 +272,7 @@
 
     const initialSt = {cursor: 0}
 
-    const execute = async (frameLimit = -1, traceLimit = 500, reportFrames = () => {}) => {
+    const execute = async (frameLimit = 1000, traceLimit = 500, reportFrames = () => {}) => {
         let frame = initialSt
         let frameCount = 0
 
@@ -676,7 +676,8 @@
 
         const current = `${tab}<span style='color: hotpink'>${name(val)} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 0 && minusesCounterRaw.length === 0 ? '' : (plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while')}</span> ${expCounter}`
 
-        const deps = new Set([val, ...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
+        shownDeps.add(val)
+        const deps = new Set([...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
 
 
         const rawDeps = [...deps].filter(d => d !== 0 && !shownDeps.has(d))
