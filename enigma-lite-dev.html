@@ -887,7 +887,7 @@
         odometer = [...odometer]
         if (!pos) pos = odometer.length - 1
 
-        const posOrig = pos
+        let posOrig = pos
 
         while (true) {
 
@@ -921,6 +921,7 @@
                     if (!seen.has(res)) {seen.set(res, [res])} else seen.set(res, [...seen.get(res), current])
                 } else {
                     seen.get("ctx").hits++
+                    posOrig = pos
                 }
 
                 return noRedundandTautaulogy
