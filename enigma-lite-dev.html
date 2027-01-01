@@ -113,6 +113,10 @@
         return true
     }
 
+    const validatePositivity = (pos, neg) => {
+        return !pos.some((row, j) => row.every(x => x === 0) && neg[j].some(x => x === 1))
+    }
+
     const validateCfg = (cfg, N) => {
         if (!cfg) cfg = globalEnigmaCtx.cfg
         if (!N) N = globalEnigmaCtx.N
@@ -121,6 +125,8 @@
         validateMatrix(cfg.accMinus, N) &&
         validateMatrix(cfg.counterPlus, N) &&
         validateMatrix(cfg.counterMinus, N) &&
+        validatePositivity(cfg.accPlus, cfg.accMinus) &&
+        validatePositivity(cfg.counterPlus, cfg.counterMinus) &&
         allDeps(N-1, cfg).size === N
     }
 
@@ -959,7 +965,7 @@
 
     (async () => {
 
-        await (new Promise(c => setTimeout(c, 100)))
+        await (new Promise(c => setTimeout(c, 2000)))
 
         const isMemo = false
         const memo = isMemo ? new Map() : undefined
@@ -1002,7 +1008,6 @@
                     resCounter++
                     program = show()
                     result(`${program}\n = ${res} \n\n ${stats()}`)
-                    console.log("hello")
                 }
 
                 releaseEnigmaCtx(ctx)
