@@ -79,7 +79,7 @@ Extras:
 
 -  [`trng.html`](https://enigma.doomsdayexplorer.online/trng.html) contains typical TRNG replica, abstracting from physical parameters. 
 Enigma is expected to find this replica fast, given proper simplicity control.
-- enigma-lite is in development: [`enigma-lite.html`](https://enigma.doomsdayexplorer.online/enigma-lite.html)
+- enigma-lite is in development: [`enigma-lite.html`](https://enigma.doomsdayexplorer.online/enigma-lite-promo.html)
 - see SAT-solver below
 
 P.S. No AI was used to write the apps.

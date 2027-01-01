@@ -1,0 +1,978 @@
+<html>
+<body></body>
+<script id="enigma-io">
+
+
+    document.body.style.backgroundColor = "black"
+    document.documentElement.style.scrollbarColor = "pink rgba(0,0,0,0)"
+
+    window.render = true
+    
+    const p = () => {
+        const pre = document.createElement("pre")
+        pre.style.userSelect = "none"
+        pre.style.color = "green"
+        document.body.appendChild(pre)
+        return (text, color = "green") => {
+            pre.style.color = color
+            pre.innerHTML = text + "\n"
+        }
+    }
+</script>
+
+<script id="enigma-memoization">
+
+    const makeKey = ({cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, result}) => {
+
+    }
+
+
+
+</script>
+
+
+<script id="enigma-context">
+    let globalEnigmaCtx = undefined
+
+    const ackuireEnigmaCtx = (N = 1) => {
+        if (!globalEnigmaCtx) {
+            globalEnigmaCtx = {
+                N,
+                cfg: {
+                    accPlus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    accMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    counterPlus: Array(N).fill(undefined).map(_ => Array(N).fill(0)), 
+                    counterMinus: Array(N).fill(undefined).map(_ => Array(N).fill(0))
+                },
+                mem: {
+                    accMem: Array(N).fill(undefined).map(_ => Array(N).fill(undefined)), 
+                    counterMem: Array(N).fill(undefined).map(_ => Array(N).fill(undefined))
+                },
+                memo: {},
+                coverage: {
+                    zeroCovered: Array(N).fill(false),
+                    oneCovered: Array(N).fill(false)
+                }
+            }
+
+            globalEnigmaCtx.mem.accMem[0][0] = 1n
+            globalEnigmaCtx.mem.counterMem[0][0] = 1n
+            return globalEnigmaCtx
+        } else throw "ctx not relased"
+    }
+
+    const releaseEnigmaCtx = (ctx) => {
+        if (ctx === globalEnigmaCtx) globalEnigmaCtx = undefined
+        else throw "wrong context!s"
+    }
+
+</script>
+
+<script id="enigma-machine">
+
+    const index = (row) => row.map((x,i) => x === 1 ? i : undefined).filter(x => x !== undefined)
+
+    const indexOrAcc = (row) => index(row).length === 0 ? row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined) : index(row)
+
+    const indexAndAcc = (row) => row.map((x,i) => x !== 0 ? i : undefined).filter(x => x !== undefined)
+
+    const loopPointIndex = (row, nrow) => 
+        [...row.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined),
+        ...nrow.map((x,i) => x === undefined ? i : undefined).filter(x => x !== undefined)]
+
+    const ready = (row, mem) => indexAndAcc(row).every(i => mem[i] !== undefined)
+
+    const sumIndex = (arr, mem) => arr.map(i => mem[i]).reduce((a,b) => a + b, 0n)
+
+    const setAll = (index, mem, value) => index.forEach(i => mem[i] = value)
+
+    const noCounter = (cfg, curIndex) => indexOrAcc(cfg.counterPlus[curIndex]).length === 0 && index(cfg.counterPlus[curIndex]).length === 0
+
+    const minZero = (res) => res < 0n ? 0n : res
+
+    const validateMatrix = (mat, N, log=false) => {
+        for([i, row] of mat.entries()){
+            if (i >= N) return false
+            for ([j, x] of row.entries()) {
+                if (log) console.log(`${i} ${j} ${x}`)
+                if (j >= N) return false
+                if (j >= i && (x === undefined || x === 1)) return false
+            }
+        }
+        return true
+    }
+
+    const validateCfg = (cfg, N) => {
+        if (!cfg) cfg = globalEnigmaCtx.cfg
+        if (!N) N = globalEnigmaCtx.N
+
+        return validateMatrix(cfg.accPlus, N) &&
+        validateMatrix(cfg.accMinus, N) &&
+        validateMatrix(cfg.counterPlus, N) &&
+        validateMatrix(cfg.counterMinus, N) &&
+        allDeps(N-1, cfg).size === N
+    }
+
+    const allDeps = (v, cfg) => {
+        const seen = new Set([v])
+        const c = cfg ?? globalEnigmaCtx.cfg
+
+        const getfront = (v) => [
+            ...indexAndAcc(c.accPlus[v]), 
+            ...indexAndAcc(c.accMinus[v]), 
+            ...indexAndAcc(c.counterPlus[v]), 
+            ...indexAndAcc(c.counterMinus[v])]
+
+        let front = getfront(v)
+
+        while (front.length > 0) {
+            front = front.filter(x => !seen.has(x))
+            front.forEach(x => seen.add(x))
+            front = front.flatMap(getfront)
+        }
+        return seen
+    }
+
+    const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
+        const st = {cursor, prevSt, prevCounter}
+        const cfg = {accPlus, accMinus, counterPlus, counterMinus}
+
+        let curmem = accMem[cursor]
+        let curcountmem = counterMem[cursor]
+        const N = curmem.length
+
+        if (curcountmem[N - 1] !== undefined && st.cursor === 0) {
+            return {...st, finished: true}
+        }
+
+        const curIndex = curmem.findIndex((x, i) => 
+            x === undefined && 
+            curcountmem[i] === undefined 
+            && ready(accPlus[i], curmem) 
+            && ready(accMinus[i], curmem)
+            && ready(counterPlus[i], curcountmem)
+            && ready(counterMinus[i], curcountmem))
+
+        if (curIndex === -1) {
+            console.log(globalEnigmaCtx)
+            const i = curmem.findIndex((x, i) => x === undefined && curcountmem[i] === undefined)
+            throw `DAG is disconnected for ${i} ${ready(accPlus[i], curmem) ? '' : 'accplus'}${ready(accMinus[i], curmem) ? '': 'accminus'}${ready(counterPlus[i], curcountmem) ? '' : 'counter-plus'}${ready(counterMinus[i], curcountmem) ? '': 'counterminus'}`
+        }
+
+        const counter = minZero(sumIndex(indexOrAcc(counterPlus[curIndex]), curcountmem) - sumIndex(index(counterMinus[curIndex]), curcountmem))
+        const value = minZero(sumIndex(indexOrAcc(accPlus[curIndex]), curmem) - sumIndex(index(accMinus[curIndex]), curmem))
+
+        if (counter === 0) { zeroCovered[curIndex] = true } else oneCovered[curIndex] = true
+
+        const computeWithoutLoop = () => {
+            curmem[curIndex] = value
+            curcountmem[curIndex] = value
+            return {...st, info: `computeWithoutLoop: $${curIndex} c=${counter} v=${value}`}
+        }
+
+        const doNotComputeAndReturnZero = () => {
+            curmem[curIndex] = 0n  //gurantees reachability for coverage checks, and semantics for IF
+            curcountmem[curIndex] = 0n
+            return {...st, info: `doNotComputeAndReturnZero: $${curIndex} c=${counter} v=${value}`}
+        }
+
+        const enterInnerLoop = () => {
+            curmem = accMem[curIndex] = curmem.slice()
+            curcountmem = counterMem[curIndex] = curcountmem.slice()
+
+            for (let i = 0; i < N; i++) {
+                if (allDeps(i).has(curIndex)) {
+                    curmem[i] = undefined
+                    curcountmem[i] = undefined
+                }
+            }
+
+            const newSt = {cursor: curIndex, prevSt: st, prevCounter: counter, info: `enterInnerLopp $${curIndex}  c=${counter} v=${value}`}
+            return newSt
+        }
+
+        const continueCurrentLoop = () => {
+            const accLoopPoints = loopPointIndex(accPlus[curIndex], accMinus[curIndex])
+            const counterLoopPoints = loopPointIndex(counterPlus[curIndex], counterMinus[curIndex])
+
+            const filters = (x, i) => {
+                const deps = allDeps(i)
+                return accLoopPoints.some(p => deps.has(p)) ? undefined : x
+            }
+
+            curmem = accMem[cursor] = accMem[cursor].map(filters)
+            curcountmem = counterMem[cursor] = counterMem[cursor].map(filters)
+            curmem[0] = 1n
+            curcountmem[0] = 1n
+
+            const checkNoFullOverlap = !accPlus[curIndex].every((val, j) => (val === undefined || accMinus[j] === undefined) && (counterPlus[curIndex][j] === undefined || counterMinus[curIndex][j]))
+
+            setAll(accLoopPoints, curmem, value)
+
+            const accIndexComplementary = checkNoFullOverlap ? accLoopPoints.filter(j => counterPlus[curIndex][j] !== undefined && counterMinus[curIndex][j] !== undefined) : []
+            
+            setAll(accIndexComplementary, curcountmem, value) //partial overlap - access to initial state of a counter from acc and vice versa
+
+            const counterIndexComplementary = checkNoFullOverlap ? counterLoopPoints.filter(j => accPlus[curIndex][j] !== undefined  && counterMinus[curIndex][j] !== undefined) : []
+
+            if (counter < prevCounter) { 
+                setAll(counterLoopPoints, curcountmem, counter)
+                setAll(counterIndexComplementary, curmem, counter)
+                return {...st, prevCounter: counter, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
+            } else {
+                setAll(counterLoopPoints, curcountmem, prevCounter - 1n)
+                setAll(counterIndexComplementary, curmem, prevCounter - 1n)
+                return {...st, prevCounter: counter - 1n, info: `continueCurrentLoop $${curIndex}  c=${counter} v=${value}`}
+            }
+            
+        }
+
+        const returnToOuterLoop = () => {
+            accMem[curIndex] = Array(N).fill(undefined)
+            counterMem[curIndex] = Array(N).fill(undefined)
+            accMem[prevSt.cursor][cursor] = value
+            counterMem[prevSt.cursor][cursor] = value
+            return {...prevSt, info: `returnToOuterLoop $${curIndex}  c=${counter} v=${value}`}
+        }
+
+
+        if (cursor === curIndex) {
+            if (counter <= 0) {
+                return returnToOuterLoop()
+            } else {
+                return continueCurrentLoop()
+            }  
+        } else if (counter > 0n || noCounter(cfg, curIndex)) {
+            if (counter === 1n || noCounter(cfg, curIndex)) {
+                return computeWithoutLoop()
+            } else {
+                return enterInnerLoop()
+            }
+        } else {
+            return doNotComputeAndReturnZero()
+        }
+    }
+
+    const initialSt = {cursor: 0}
+
+    const execute = async (frameLimit = -1, traceLimit = 500, reportFrames = () => {}) => {
+        let frame = initialSt
+        let frameCount = 0
+
+        if (!validateCfg()) {
+            console.log(globalEnigmaCtx)
+            throw "not a connected DAG"
+        }
+
+        const trace = []
+        globalEnigmaCtx.trace = trace
+
+        await new Promise(c => c())
+        if (globalEnigmaCtx.interrupt) throw "interrupted"
+
+        while (!frame.finished) {
+            try {
+                frame = step({st: frame})
+                trace.push(frame)
+                if (trace.length > traceLimit) trace.shift()
+                if (++frameCount > frameLimit && frameLimit !== -1) throw "framelimit"
+            } catch (e) {
+                console.log(frame)
+                throw e
+            }
+            reportFrames(frame)
+        } 
+        if (globalEnigmaCtx.labels) {
+            globalEnigmaCtx.values = Object.entries(globalEnigmaCtx.labels).map(entry => `${entry[1]} = ${globalEnigmaCtx.mem.accMem[0][entry[0]]}`)
+        }
+        return globalEnigmaCtx.mem.accMem[0][globalEnigmaCtx.N - 1]
+    }
+
+
+</script>
+<script id="enigma-dsl">
+
+    const introAcc = ({where, from}) => {
+        if (globalEnigmaCtx.cfg.accPlus[where][from] === 0) {
+            globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+        } else if (globalEnigmaCtx.cfg.accMinus[where][from] === 0) {
+            globalEnigmaCtx.cfg.accMinus[where][from] = undefined
+        } else {
+            globalEnigmaCtx.cfg.accPlus[where][from] = undefined
+            globalEnigmaCtx.cfg.accMinus[where][from] = undefined
+        }
+    }
+
+    const hasAcc = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === undefined
+
+    const introCounterAcc = ({where, from}) => {
+        if (globalEnigmaCtx.cfg.counterPlus[where][from] === 0) {
+            globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+        } else if (globalEnigmaCtx.cfg.counterMinus[where][from] === 0) {
+            globalEnigmaCtx.cfg.counterMinus[where][from] = undefined
+        } else {
+            globalEnigmaCtx.cfg.counterPlus[where][from] = undefined
+            globalEnigmaCtx.cfg.counterMinus[where][from] = undefined
+        }
+       
+    }
+    
+    const hasCounterAcc = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === undefined
+    
+    const introAddend = ({where, from}) => {
+        globalEnigmaCtx.cfg.accPlus[where][from] = 1
+    }
+
+    const hasAdddend = ({where, from}) => globalEnigmaCtx.cfg.accPlus[where][from] === 1
+
+    const listAddends = (where) => index(globalEnigmaCtx.cfg.accPlus[where])
+
+    const introCounterAddend = ({where, from}) => {
+        globalEnigmaCtx.cfg.counterPlus[where][from] = 1
+    }
+
+    const hasCounterAddend = ({where, from}) => globalEnigmaCtx.cfg.counterPlus[where][from] === 1
+
+    const listCounderAddends = (where) => index(globalEnigmaCtx.cfg.counterPlus[where])
+    
+    const introSubtrahend = ({where, from}) => {
+        globalEnigmaCtx.cfg.accMinus[where][from] = 1
+    }
+
+    const hasSubtrahend = ({where, from}) => globalEnigmaCtx.cfg.accMinus[where][from] === 1
+
+    const listSubtrahends = (where) => index(globalEnigmaCtx.cfg.accMinus[where])
+    
+    const introCounterSubtrahend = ({where, from}) => {
+        globalEnigmaCtx.cfg.counterMinus[where][from] = 1
+    }
+
+    const hasCounterSubtrahend = ({where, from}) => globalEnigmaCtx.cfg.counterMinus[where][from] = 1
+
+    const listCounterSubtrahends = (where) => index(globalEnigmaCtx.cfg.counterMinus[where])
+
+    const isSimpleAddend = (val) => noCounter(globalEnigmaCtx.cfg, val) || globalEnigmaCtx.cfg.counterPlus[val][one()] === undefined && globalEnigmaCtx.cfg.counterPlus[val].filter(x => x === undefined).length === 1 || globalEnigmaCtx.cfg.counterMinus[val][one()] === undefined && globalEnigmaCtx.cfg.counterMinus[val].filter(x => x === undefined).length === 1
+
+    const isAcc = (val) => globalEnigmaCtx.cfg.counterPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.accPlus.find(row => row[val] === undefined) || globalEnigmaCtx.cfg.counterMinus.find(row => row[val] === undefined)
+
+    const turnOffSimpleAddend = (val) => globalEnigmaCtx.cfg.counterPlus[val][one()] = 0
+
+    const one = () => 0
+
+    const constant = (k, where = undefined) => selfsum(one(), k, where)
+
+    const constantCounter = (k, where = undefined) => selfSumCounter(one(), k, where)
+
+    const capture = (variable, where = undefined) => {
+        const j = where ?? val()
+        introCounterAcc({where: j, from: one()})
+        introAddend({where: j, from: variable})
+        introAcc({where: j, from: variable})
+        return j
+    }
+
+    const captureCounter = (variable, where = undefined) => {
+        const j = where ?? val()
+        introCounterAcc({where: j, from: variable})
+        return j
+    }
+
+    const selfsum = (v, k, where = undefined) => {
+        if (k === 0n) return zero()
+        if (k === 1n) return capture(v)
+        
+        const k2 = k / 2n
+        const k2mod = k % 2n
+
+        const sum1 =  selfsum(v, k2, val)
+        const sum2 =  selfsum(v, k2, val)
+        const sum = where ? where(): val()
+
+        introCounterAcc({where: sum, from: one()})
+        introAddend({where: sum, from: sum1})
+        introAddend({where: sum, from: sum2})
+
+        if (k2mod === 1n) introAddend({where: sum, from: v})
+        return sum
+    }
+
+    const selfSumCounter = (v, k, where = undefined) => {
+        if (k === 0n) return counterZerosss()
+        if (k === 1n) return capture(v)
+        
+        const k2 = k / 2n
+        const k2mod = k % 2n
+
+        const sum1 =  selfsum(v, k2, val)
+        const sum2 =  selfsum(v, k2, val)
+        const sum = where ? where(): val()
+
+        introCounterAddend({where: sum, from: sum1})
+        introCounterAddend({where: sum, from: sum2})
+        
+        if (k2mod === 1n) introCounterAddend({where: sum, from: v})
+        return sum
+    }
+
+    const sum = (...vals) => summation(vals)
+
+    const summation = (vals, where = undefined) => {
+        const valsPrepared = [...new Set(vals)].map(val => {
+            const count = vals.filter(v => v === val).length
+            if (count === 1) { return val } else {
+                return selfsum(val, BigInt(count))
+            }
+        })
+
+        const isValRepeat = (vals) => new Set(vals).size !== vals.length
+        const j = where ?? (vals.find(val => !isValRepeat([...vals, ...listAddends(val)]) && !vals.some(v => v >= val) && isSimpleAddend(val)) ?? val())
+
+        introCounterAcc({where: j, from: one()})
+
+        for(let i of valsPrepared) {
+            introAddend({where: j, from: i })
+        }
+        return j
+    }
+
+    const diff = (minuend, subtrahend, where = undefined) => {
+        if (!where && minuend > subtrahend && isSimpleAddend(minuend) && !listSubtrahends(minuend).includes(subtrahend)) {
+            introSubtrahend({where: minuend, from: subtrahend})
+            return minuend
+        } else {
+            const j = where ?? val()
+            introCounterAcc({where: j, from: one()})
+            introAddend({where: j, from: minuend})
+            introSubtrahend({where: j, from: subtrahend})
+            return j
+        }
+    }
+
+    const diffCounter = (minuend, subtrahend, where = undefined) => {
+        if (!where && sisSimpleAddend(minuend) && !listCounterSubtrahends(minuend).includes(subtrahend)) {
+            introCounterSubtrahend({where: minuend, from: subtrahend})
+            return minuend
+        } else {
+            const j = where ?? val()
+            introCounterAddend({where: j, from: minuend})
+            introCounterSubtrahend({where: j, from: subtrahend})
+            return j
+        }
+    }
+
+    const zero = (where = undefined) => diff(one(), one(), where)
+    const counterZero = (where = undefined) => diff(one(), one(), where)
+
+    const timesNC = (k, acc, accF) => {
+        let looper = accF(acc)
+
+        if (isSimpleAddend(looper)) {
+            turnOffSimpleAddend(looper)
+        } else {
+            looper = capture(looper)
+        }
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        introCounterSubtrahend({where: looper, from: one()})
+        return looper
+    }
+
+    const timesC = (k, acc, accF) => {
+        const kVal = captureCounter(k)
+        const looper = accF(acc)
+        
+
+        if (isSimpleAddend(looper)) {
+            turnOffSimpleAddend(looper)
+        } else {
+            looper = capture(looper)
+        }
+        
+        introAcc({where: looper, from: acc})
+        introAcc({where: looper, from: kVal})
+        introCounterAcc({where: looper, from: kVal})
+        introCounterSubtrahend({where: looper, from: one()})
+        return looper
+    }
+
+    const timesCA = (k, acc, accF) => {
+        const kVal = label(capture(k), "counter")
+        const _acc = label(capture(acc), "acc")
+        const res = label(accF(_acc), "accnew")
+
+        let looper = undefined
+        if (isSimpleAddend(res)) {
+            turnOffSimpleAddend(res)
+            looper = res
+        } else {
+            looper = val()
+            introAddend({where: looper, from: res})
+        }
+
+        introAcc({where: looper, from: _acc})
+        introCounterAcc({where: looper, from: kVal})
+        introCounterSubtrahend({where: looper, from: one()})
+        return looper
+    }
+
+    const timesFNC = (k, acc, kF, accF) => {
+        const looper = accF(acc)
+        const counterLooper = kF(k, looper)
+        if (counterLooper !== looper) {
+            captureCounter(counterLooper, looper)
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        return looper
+    }
+
+    const timesFC = (k, acc, kF, accF) => {
+        const looper = accF(acc, k)
+        const counterLooper = kF(k, looper, acc)
+        if (counterLooper !== looper) {
+            captureCounter(counterLooper, looper)
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        introAcc({where: looper, from: k})
+        
+        return looper
+    }
+
+    const timesFCA = (k, acc, f) => {
+        const accC = capture(acc)
+        const kC = capture(k)
+        const res = f(accC, kC)
+
+        let looper = undefined
+        if (isSimpleAddend(res)) {
+            turnOffSimpleAddend(res)
+            looper = res
+        } else {
+            looper = val()
+            introAddend({where: looper, from: res})
+        }
+
+        introAcc({where: looper, from: acc})
+        introCounterAcc({where: looper, from: k})
+        return looper
+    }
+
+    const val = () => {
+        globalEnigmaCtx.N++
+        const grow = (matrix, value) => {
+            matrix.forEach(row => row.push(value))
+            matrix.push(Array(globalEnigmaCtx.N).fill(value))
+        }
+        grow(globalEnigmaCtx.cfg.accPlus, 0)
+        grow(globalEnigmaCtx.cfg.accMinus, 0)
+        grow(globalEnigmaCtx.cfg.counterPlus, 0)
+        grow(globalEnigmaCtx.cfg.counterMinus, 0)
+        grow(globalEnigmaCtx.mem.accMem, undefined)
+        grow(globalEnigmaCtx.mem.counterMem, undefined)
+        globalEnigmaCtx.coverage.zeroCovered.push(false)
+        globalEnigmaCtx.coverage.oneCovered.push(false)
+        return globalEnigmaCtx.N - 1
+    }
+
+    const listConstants = () => {
+
+        const accPlus = globalEnigmaCtx.cfg.accPlus
+        const accMinus = globalEnigmaCtx.cfg.accMinus
+        const counterPlus = globalEnigmaCtx.cfg.counterPlus
+        const counterMinus = globalEnigmaCtx.cfg.counterMinus
+        const N = globalEnigmaCtx.N
+
+        const accConstants = [1n, ...Array(N - 1).fill(undefined)]
+        const counterConstants = [1n, ...Array(N - 1).fill(undefined)]
+
+        for (let i = 1; i < globalEnigmaCtx.N; i++) {
+            if (isSimpleAddend(i) && indexOrAcc(accPlus[i]).every(j => accConstants[j] !== undefined) && index(accMinus[i]).every(j => accConstants[j] !== undefined)) {
+                accConstants[i] = indexOrAcc(accPlus[i]).map(j => accConstants[j]).reduce((a,b) => a + b, 0n) - index(accMinus).map(j => accConstants[j]).reduce((a,b) => a + b, 0n)
+            }
+
+            if (isSimpleAddend(i) && indexOrAcc(counterPlus[i]).every(j => counterConstants[j] !== undefined) && index(counterMinus[i]).every(j => counterConstants[j] !== undefined)) {
+                counterConstants[i] = indexOrAcc(counterPlus[i]).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n) - index(counterMinus).map(j => counterConstants[j]).reduce((a,b) => a + b, 0n)
+            }
+
+        }
+
+        globalEnigmaCtx.constants = {accConstants, counterConstants}
+
+        return globalEnigmaCtx.constants
+
+    }
+
+    const label = (val, label) => {
+        if (!globalEnigmaCtx.labels) globalEnigmaCtx.labels = {}
+        globalEnigmaCtx.labels[val] = label
+        return val
+    }
+
+    //todo reflect semantics of loop-points
+    const show = (val = undefined, nesting = 0, constants = listConstants(), shownDeps = new Set()) => {
+        if (val === undefined) val = globalEnigmaCtx.N - 1
+
+        const accPlus = globalEnigmaCtx.cfg.accPlus
+        const accMinus = globalEnigmaCtx.cfg.accMinus
+        const counterPlus = globalEnigmaCtx.cfg.counterPlus
+        const counterMinus = globalEnigmaCtx.cfg.counterMinus
+
+        const render = (v, matrix, isCounter, othermat) => {
+            
+            let consts = undefined
+            if (isCounter && constants.counterConstants[v] !== undefined) consts = constants.counterConstants[v]
+            if (!isCounter && constants.accConstants[v] !== undefined) consts = constants.accConstants[v]
+
+            const loopVars = [
+                ...matrix.map((row, i) => row[v] === undefined ? i : undefined).filter(_ => _ !== undefined),
+                ...othermat.map((row, i) => row[v] === undefined ? i : undefined).filter(_ => _ !== undefined),
+            ]
+            
+            if (v === one()) return `<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}1</span>`
+
+            return`<span style='color:lightgreen'>${loopVars.length !== 0 ? '~' : ''}${name(v)}${loopVars.length === 0 ? '': `<span style='color: pink'>[[${v === one() ? '...' : loopVars.map(x => name(x)).join(",")}]]</span>`}${consts ? "<span style='color: grey'>(=" + consts + ')': ''}</span>`
+        }
+
+        const name = (v) => {
+            if (globalEnigmaCtx.labels && globalEnigmaCtx.labels[v]) {
+                return `'${globalEnigmaCtx.labels[v]}'($${v})`
+            } else return '$' + v
+        }
+
+        const tab = Array(nesting * 4).fill(' ').join('')
+
+        const pluses = indexOrAcc(accPlus[val]).map(x => render(x, accPlus, false, accMinus))
+        const minuses = index(accMinus[val]).map(x => render(x, accMinus, false, accPlus))
+
+        
+        const exp = `${pluses.join("<span style='color: pink'> + </span>")}${minuses.length === 0 ? '' : "<span style='color: pink'> - </span>" + minuses.join("<span style='color: pink'> - </span>")}`
+
+        const plusesCounterRaw = indexOrAcc(counterPlus[val])
+        const minusesCounterRaw = index(counterMinus[val])
+        const plusesCounter = plusesCounterRaw.map(x => render(x, counterPlus, true, counterMinus))
+        const minusesCounter = minusesCounterRaw.map(x => render(x, counterMinus, true, counterPlus))
+
+        const expCounter = `${plusesCounter.join("<span style='color: pink'> + </span>")}${minusesCounter.length === 0 ? '' : "<span style='color: pink'> - </span>" + minusesCounter.join("<span style='color: pink'> - </span>")}`
+
+        const current = `${tab}<span style='color: hotpink'>${name(val)} = </span>${exp} <span style='color: red'>${plusesCounterRaw.length === 0 && minusesCounterRaw.length === 0 ? '' : (plusesCounterRaw.length === 1 & minusesCounterRaw.length === 0 ? 'if' : 'while')}</span> ${expCounter}`
+
+        const deps = new Set([val, ...indexAndAcc(accPlus[val]), ...indexAndAcc(accMinus[val]), ...indexAndAcc(counterPlus[val]), ...indexAndAcc(counterMinus[val])])
+
+
+        const rawDeps = [...deps].filter(d => d !== 0 && !shownDeps.has(d))
+
+        deps.forEach(d => shownDeps.add(d))
+        const renderDeps = rawDeps.map(dep => `${show(dep, nesting + 1, constants, shownDeps)}`).join("\n")
+
+        if (rawDeps.length > 0) {
+            return `${current}\n${tab}  <span style='color: cyan'>where:</span>\n${renderDeps}`
+        } else {
+            return `${current}`
+        }
+        
+    }
+
+    const mul = (a, b) => timesCA(a, b, acc => sum(acc, b))
+
+    const exp = (a, b) => timesCA(b, a, acc => mul(acc, a))
+
+</script>
+<script id="enigma-dsl-tests">
+    const result = p()
+    const runTests = async () => {
+        try {
+
+            const cmpAssert = (a, b) => {
+                if (a !== b) {
+                    console.log(globalEnigmaCtx)
+                }
+                console.assert(a === b, `${a} !== ${b}`)
+                result(show())
+            }
+            
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = one()
+                const b = one()
+                const c = sum(a, b)
+
+
+                const res = await execute()
+                cmpAssert(res, 2n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = one()
+                const b = one()
+                const c = diff(sum(a, a), sum(b, b))
+
+                const res = await execute()
+                cmpAssert(res, 0n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = label(constant(10n), "a")
+                const b = label(one(), "b")
+                const c = label(diff(label(sum(a, a), "sum1"), label(sum(b, b), "sum2")), "c")
+
+                const res = await execute()
+                cmpAssert(res, 18n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = label(constant(3n), "a")
+                const b = label(constant(4n), "b")
+                const c = label(mul(a, b), "c")
+
+                const res = await execute()
+                cmpAssert(res, 12n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+
+            {
+                const ctx = ackuireEnigmaCtx()
+                const a = label(constant(2n), "a")
+                const b = label(constant(3n), "b")
+                const c = label(exp(a, b), "c")
+
+                const res = await execute()
+                cmpAssert(res, 8n)
+
+                releaseEnigmaCtx(ctx)
+
+            }
+            
+        } catch (e) {
+            result(show())
+            console.log(globalEnigmaCtx)
+            console.error(e)
+        }
+        
+    }
+
+    runTests()
+    
+
+</script>
+<script id="enigma-program-enumeration">
+
+    const MATRIX_NAMES = ["accPlus", "accMinus", "counterPlus", "counterMinus"]
+
+    const naiveInc = (p, N) => {
+        const limits = [4, N, N, 2]
+
+        if (p[3] + 1 < limits[3]) p[3]++
+        else if (p[2] + 1 < limits[2]) {p[3] = 0; p[2]++}
+        else if (p[1] + 1 < limits[1]) {p[2] = 0; p[1]++}
+        else if (p[0] + 1 < limits[0]) {p[1] = 0; p[0]++}
+        else return [[0,0,0,0], true]
+
+        return [p, false]
+    }
+
+    const checkOrder = (left, middle, right) => {
+        const toStruct = p => {
+            if (!p) return undefined
+            const [m, row, col, isLoop] = p
+            return {m, row, col, isLoop}
+        }
+
+        const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
+        const cmp = (a,b) => 
+            a.row === b.row ? (a.col === b.col ? a.col < b.col: a.isLoop === b.isLoop ? a.isLoop < b.isLoop : true) : (a.row < b.row)
+
+        if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
+
+        const l = toStruct(left), m = toStruct(middle), r = toStruct(right)
+        return l && r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
+        
+    }
+
+
+    const limit = -1
+    const odometerStart = (nConnections, N) => {
+        const odometer = [[0,1,0,0]]
+        nConnections--
+        let attempts = 0
+        let pos = 1
+        let pick = [...odometer[0]]
+        const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])])
+        while (nConnections) {
+            attempts++
+            const candidateOdometer = [...odometer, pick]
+            const candidateN = span(candidateOdometer) + 1
+            const candidateCfg = odometerToCfg(candidateOdometer, candidateN)
+            
+
+            if (checkOrder(odometer[pos - 1], pick, undefined) 
+                && validateCfg(candidateCfg, candidateN)){
+
+                odometer.push(pick)
+                pick = [...pick]
+                pos++
+                nConnections--
+            } else {
+                const [res, carry] = naiveInc(pick, N)
+                if (carry) {
+                    const cfg = odometerToCfg(odometer, span(odometer) + 1)
+                    console.log(cfg)
+                    throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
+                }
+                pick = res
+            }
+            if (limit > 0 && attempts > limit) {
+                throw "too many attempts"
+                
+            }
+            
+        }
+
+        return [...odometer]
+    }
+
+    const odometerStep = async (odometer, N, pos, seen) => {
+        odometer = [...odometer]
+        if (!pos) pos = odometer.length - 1
+
+        const posOrig = pos
+
+        while (true) { //todo fix: proper inc-carry
+
+            const [inc, carry] = naiveInc(odometer[pos], N)
+            odometer[pos] = inc
+
+
+            const checkUniqueness = async (odo) => !seen ? true : (() => {
+                
+                const checkVarAmount = (program) => {
+                    //todo if other program has less vars - then this one is copying result
+                    
+                    return true
+                }
+                const ctx = ackuireEnigmaCtx(N)
+                publishCfg(odo)
+                const res = execute()
+                releaseEnigmaCtx(ctx)
+                return !seen.has(res) || checkVarAmount(seen.get(res))
+            })()
+
+            const check = () => 
+                checkOrder(odometer[pos-1], inc, odometer[pos+1])
+                && validateCfg(odometerToCfg(odometer, N), N)
+
+            if (carry) {
+                //console.log('-')
+                pos--
+                if (pos < 0) return undefined
+                continue
+            } else if (!check()) {
+                pos = posOrig
+                //console.log('+')
+                continue
+            } else {
+                odometer[pos] = inc
+                return [...odometer]
+            }
+        }
+    }
+
+    const odometerToCfg = (odometer, N) => {
+        if (!odometer) throw "odometer exhausted"
+        const cfg = {
+            accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            accMinus:     Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
+        }
+        for (const [m, row, col, isLoop] of odometer)
+            cfg[MATRIX_NAMES[m]][row][col] = isLoop ? undefined : 1
+        return cfg
+    }
+
+    const publishCfg = (odometer, N) => {
+        const cfg = odometerToCfg(odometer, N)
+        globalEnigmaCtx.cfg = cfg
+        globalEnigmaCtx.N = N
+        return cfg
+    }
+
+</script>
+<script id="enigma-program-enumeration-tests">
+    console.log("tests");
+
+    (async () => {
+        const N = 8
+
+        const ctx = ackuireEnigmaCtx(N)
+
+        const start = odometerStart(N + 1, N)
+        publishCfg(start, N)
+
+        releaseEnigmaCtx(ctx)
+
+        
+        let state = start
+        let pn = 0
+
+        const limit = 30000
+
+        await (new Promise(c => setTimeout(c, 1000)))
+        while(pn < limit) {
+            await (new Promise(c => setTimeout(c, 20)))
+            
+            const ctx = ackuireEnigmaCtx(N)
+            state = await odometerStep(state, N)
+            if (!state) break
+
+            publishCfg(state, N)
+            const res = await execute()
+
+            if (res > 0) {
+                result(show() + `\n = ${res}`)
+            }
+
+            //console.log(globalEnigmaCtx)
+ 
+            releaseEnigmaCtx(ctx)
+
+            pn++
+        }
+
+        console.log("tests finished, " + (pn < limit))
+
+        
+        
+
+
+    })()
+
+   
+
+
+
+</script>
+<script id="enigma-output-enumeration">
+
+</script>
+<script id="enigma-output-enumeration-tests">
+
+</script>
+
+</html>
