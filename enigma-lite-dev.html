@@ -984,9 +984,11 @@
         let program = undefined
         let resCounter = 0
 
+        const results = new Set()
+
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
-            const start = odometerStart(N + N + N, N)
+            const start = odometerStart(N + 1, N)
             publishCfg(start, N)
             releaseEnigmaCtx(ctx)
 
@@ -1011,12 +1013,13 @@
 
                 publishCfg(state, N)
                 res = await execute()
+                results.add(res)
                 result(`${program}`)
 
                 if (res > 0) {
                     resCounter++
                     program = show()
-                    result(`${program}\n = ${res} \n\n ${stats()}`)
+                    result(`${program}\n = ${res} [${[...results]}] \n\n ${stats()}`)
                 }
 
                 releaseEnigmaCtx(ctx)
