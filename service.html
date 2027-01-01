@@ -233,7 +233,7 @@
                     setInterval(() => {
                         parsed[inputKey].value = inputEl["type"] === "checkbox" ? (inputEl.checked ? "yes" : "no"): inputEl.value
                         text.value = JSON.stringify(parsed, null, 2)
-                    }, 1000)
+                    }, 100)
 
                     //form.appendChild(document.createElement('br'))
                     form.appendChild(inputLabel)
@@ -2783,6 +2783,8 @@
 
             const awaitEnigma = async () => {
 
+                console.log("Local enigma...")
+
                 const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 4)
                 
                 const prediction = await predict(packed, 700, 32) //todo - zero padding bits
@@ -2795,13 +2797,20 @@
                 
             }
 
-            const enigma = awaitEnigma()
+            if (cfg.localAudit.value === 'yes') {
+                const enigma = awaitEnigma()
 
-            try {
-                await Promise.race([awaitTimeout, enigma])
-            } catch (e) {
-                console.error(e)
+                try {
+                    await Promise.race([awaitTimeout, enigma])
+                } catch (e) {
+                    console.error(e)
+                }
+                
+            } else {
+                await awaitTimeout
             }
+
+            
 
             complete = undefined
 
