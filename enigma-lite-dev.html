@@ -1010,17 +1010,19 @@
 
         let results = new Set()
 
+        let factor = 5
+        let delta = 0
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
 
-            let factor = 5
+            
 
             let start = undefined
             while (!start) {
-                start = odometerStart(N * 5, N, 10000000)
+                start = odometerStart(N * factor + delta, N, 10000)
                 if (!start) {
-                    N--
-                    factor++
+                    N++
+                    delta+=30
                 }
             }
              
@@ -1036,7 +1038,7 @@
                 await (new Promise(c => setTimeout(c, 0)))
                 
                 
-                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, -1)
+                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, 100000)
 
                 memo ? memo.get("ctx").finished = false : {}
                 if (!state) {
@@ -1055,7 +1057,7 @@
                     resCounter++
                     program = show()
 
-                    results = new Set([...results].reverse().slice(0, 100))
+                    results = new Set([...results].reverse().slice(0, 10))
 
                     result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
                 }
@@ -1065,6 +1067,7 @@
             }
 
             N++
+            if (N > 10) delta = 30
 
             //console.log("tests finished, ")
             result(`${program}\n = ${res} \n\n ${stats()}`)
