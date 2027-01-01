@@ -946,8 +946,8 @@
             counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
             counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
         }
-        for (const [m, row, col, isLoop] of odometer) 
-            cfg[MATRIX_NAMES[m]][row][col] = isLoop ? undefined : 1
+        for (const [m, row, col, acc] of odometer) 
+            cfg[MATRIX_NAMES[m]][row][col] = acc ? 1 : undefined
             
         return cfg
     }
