@@ -2718,9 +2718,9 @@
 
                 for (let n = 0; n < count; n++) {
                     while (accBits < 11) {
-                    if (i >= bytes.length) throw new RangeError('not enough bytes');
-                    acc = (acc << 8) | bytes[i++];
-                    accBits += 8;
+                        if (i >= bytes.length) throw new RangeError('not enough bytes: ' + bytes.length);
+                        acc = (acc << 8) | bytes[i++];
+                        accBits += 8;
                     }
                     accBits -= 11;
                     out[n] = (acc >> accBits) & 0x7ff;
@@ -2785,25 +2785,27 @@
 
                 const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 4)
                 
-                const prediction = predict(packed, 100, 32) //todo - zero padding bits
+                const prediction = await predict(packed, 700, 32) //todo - zero padding bits
 
                 if (prediction) {
-                    enigmaResult = unpack11(new Uint8Array([...packed, ...prediction].slice(0, 16))).map(x => wordlist[x])
+                    enigmaResult = unpack11(new Uint8Array([...packed, ...prediction].slice(0, 17)), 12).map(x => wordlist[x])
+
+                    console.log(enigmaResult)
                 }
                 
             }
 
-            //awaitEnigma()
+            const enigma = awaitEnigma()
 
             try {
-                await Promise.race([awaitTimeout])
+                await Promise.race([awaitTimeout, enigma])
             } catch (e) {
                 console.error(e)
             }
 
             complete = undefined
 
-            const guess = [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
+            const guess = enigmaResult ?? [...partialReveal, ...new Array(12 - partialReveal.length).fill('dog').map((x, i) => wordlist[(Date.now() + 7919 * i) % wordlist.length])]
 
             function groupN(n, arr) {
                 const res = [];
