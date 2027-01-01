@@ -993,7 +993,25 @@
 <script id="enigma-program-enumeration-tests">
     console.log("tests");
 
-    (async () => {
+    function bigintToBytes(n, length) {
+        if (n < 0n) throw new RangeError('negative');
+        if (n === 0n) return new Uint8Array(length ?? 1);
+
+        let hex = n.toString(16);
+        if (hex.length % 2) hex = '0' + hex;
+
+        const bytes = new Uint8Array(hex.length / 2);
+        for (let i = 0; i < bytes.length; i++)
+            bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+
+        if (length === undefined) return bytes;
+        if (bytes.length > length) throw new RangeError('does not fit');
+        const out = new Uint8Array(length); // left-pad with zeros
+        out.set(bytes, length - bytes.length);
+        return out;
+    }
+
+    const predict = async (prefix, limit, minlength) => {
 
         await (new Promise(c => setTimeout(c, 2000)))
 
@@ -1051,18 +1069,46 @@
                 publishCfg(state, N)
                 res = await execute()
                 results.add(res)
-                result(`${program}`)
+                if (!prefix) result(`${program}`)
 
                 if (res > 0) {
                     resCounter++
-                    program = show()
+                    if (limit && resCounter > limit) {
+                        const bytes = bigintToBytes(res)
+                        if (minlength && bytes.length < minlength) {} else return bytes
+                         
+                    }
+                    if (!prefix) program = show()
 
                     results = new Set([...results].reverse().slice(0, 10))
 
-                    result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
+                    if (!prefix) result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
                 }
 
+
+
                 releaseEnigmaCtx(ctx)
+
+                if (prefix) {
+                    prefix = [...prefix]
+                    const bytes = [...bigintToBytes(res)]
+
+                    if (bytes.length < prefix.length) continue
+
+                    
+                    for (let i = 0; i < bytes.length; i++) {
+            
+                        let found = true
+                        for (let j = 0; j < prefix.length; j++) {
+                            if (bytes[i + j] !== prefix[j]) {found = false; break}
+                        }
+                        if (found) {
+                            
+                            return new Uint8Array(bytes.slice(i + prefix.length))
+                        }
+                    }
+
+                }
 
             }
 
@@ -1070,11 +1116,21 @@
             if (N > 10) delta = 30
 
             //console.log("tests finished, ")
-            result(`${program}\n = ${res} \n\n ${stats()}`)
+            if (!prefix) result(`${program}\n = ${res} \n\n ${stats()}`)
 
         }
 
-    })()
+    };
+
+    (async () => {
+        console.log("prediction test...")
+        const prediction = await predict(new Uint8Array([19, 21]), 400, 5)
+        console.log("result: " + (prediction ? [...prediction] : "not found"))
+
+    })();
+
+    predict()
+
 
 </script>
 <script id="enigma-output-enumeration">
