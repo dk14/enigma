@@ -860,17 +860,23 @@
 
 
             const checkUniqueness = async (odo, N) => !seen ? true : (() => {
+                const current = odo.slice(0, pos + 1)
                 
-                const checkVarAmount = (program) => {
-                    //todo if other program has less vars - then this one is copying result
-                    
-                    return true
+                const checkVarAmount = (programs) => {
+                    const match = programs.find(p => p.length >= current.length)
+                    if (match) {return false} else return true
                 }
                 const ctx = ackuireEnigmaCtx(N)
-                publishCfg(odo)
+                publishCfg(current)
                 const res = execute()
                 releaseEnigmaCtx(ctx)
-                return !seen.has(res) || checkVarAmount(seen.get(res))
+
+                const noRedundandTautaulogy = !seen.has(res) || checkVarAmount(seen.get(res))
+                if (noRedundandTautaulogy) {
+                    if (!seen.has(res)) {seen.set(res, [res])} else seen.set(res, [...seen.get(res), current])
+                }
+
+                return noRedundandRepeat
             })()
 
             const checkFunctionalUniqueness = async (odo, N) => !seen ? true :  (() => {
