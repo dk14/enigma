@@ -795,7 +795,8 @@
 
     const naiveInc = (p, N) => {
         const limits = [4, N, N, 2]
-        const order = [0,1,2,3]
+        const row = 1, matrix = 0, column = 2, noacc = 3
+        const order = [matrix,column,noacc,row]
 
         const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
 
@@ -1032,10 +1033,6 @@
         }
 
     })()
-
-   
-
-
 
 </script>
 <script id="enigma-output-enumeration">
