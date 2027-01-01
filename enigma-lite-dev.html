@@ -276,7 +276,7 @@
 
     const initialSt = {cursor: 0}
 
-    const execute = async (frameLimit = 500, traceLimit = 500, reportFrames = () => {}) => {
+    const execute = async (frameLimit = -1, traceLimit = 500, reportFrames = () => {}) => {
         let frame = initialSt
         let frameCount = 0
 
@@ -988,12 +988,12 @@
 
         await (new Promise(c => setTimeout(c, 2000)))
 
-        const isMemo = false
+        const isMemo = true
         const memo = isMemo ? new Map() : undefined
 
         const seenOdo = new Set()
 
-        let N = 3
+        let N = 5
         
         let res = undefined
         let program = undefined
