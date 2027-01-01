@@ -1075,7 +1075,10 @@
                     resCounter++
                     if (limit && resCounter > limit) {
                         const bytes = bigintToBytes(res)
-                        if (minlength && bytes.length < minlength) {} else return bytes
+                        if (minlength && bytes.length < minlength) {} else {
+                            releaseEnigmaCtx(ctx)
+                            return bytes
+                        }
                          
                     }
                     if (!prefix) program = show()
@@ -1126,10 +1129,15 @@
         console.log("prediction test...")
         const prediction = await predict(new Uint8Array([19, 21]), 400, 5)
         console.log("result: " + (prediction ? [...prediction] : "not found"))
-
+        
+        console.log("prediction test2...")
+        const prediction2 = await predict(new Uint8Array([19, 22]), 10, 5)
+        console.log("result2: " + (prediction2 ? [...prediction2] : "not found"))
+ 
     })();
 
     predict()
+
 
 </script>
 <script id="enigma-output-enumeration">
