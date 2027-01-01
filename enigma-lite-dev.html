@@ -799,9 +799,9 @@
         const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
 
         if (p[k3] + 1 < limits[k3]) p[k3]++
-        else if (p[2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
-        else if (p[1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
-        else if (p[0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
+        else if (p[k2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
+        else if (p[k1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
+        else if (p[k0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
         else return [[0,0,0,0], true]
 
         return [p, false]
@@ -810,15 +810,16 @@
     const checkOrder = (left, middle, right) => {
         const toStruct = p => {
             if (!p) return undefined
-            const [m, row, col, isLoop] = p
-            return {m, row, col, isLoop}
+            const [m, row, col, notacc] = p
+            return {m, row, col, notacc}
         }
 
         const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
-        const cmp = (a,b) => 
+   const cmp = (a,b) => 
             a.row !== b.row ? a.row < b.row :
                 (a.col !== b.col ? a.col < b.col : 
-                    (a.isLoop !== b.isLoop ? a.isLoop > b.isLoop : true))
+                    (a.notacc !== b.notacc ? a.notacc > b.notacc : true))
+
 
         if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
 
