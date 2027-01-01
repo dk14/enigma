@@ -847,7 +847,7 @@
         return [...odometer]
     }
 
-    const odometerStep = async (odometer, N, pos, seen) => {
+    const odometerStep = async (odometer, N, pos, seen, seenF) => {
         odometer = [...odometer]
         if (!pos) pos = odometer.length - 1
 
@@ -859,7 +859,7 @@
             odometer[pos] = inc
 
 
-            const checkUniqueness = async (odo) => !seen ? true : (() => {
+            const checkUniqueness = async (odo, N) => !seen ? true : (() => {
                 
                 const checkVarAmount = (program) => {
                     //todo if other program has less vars - then this one is copying result
@@ -873,16 +873,24 @@
                 return !seen.has(res) || checkVarAmount(seen.get(res))
             })()
 
-            const check = () => 
+            const checkFunctionalUniqueness = async (odo, N) => !seen ? true :  (() => {
+                //todo check if program contains repeating function bodies: exactly and forall x. f(x) = g(x)
+
+                //this guarantees total optimal order, eg f(f(f(x))) will be always compactified into 3 times f(x) loop.
+            })()
+
+            const check = async () => 
                 checkOrder(odometer[pos-1], inc, odometer[pos+1])
                 && validateCfg(odometerToCfg(odometer, N), N)
+                && await checkUniqueness(odometer, N)
+                && await checkFunctionalUniqueness(odometer, N)
 
             if (carry) {
                 //console.log('-')
                 pos--
                 if (pos < 0) return undefined
                 continue
-            } else if (!check()) {
+            } else if (!await check()) {
                 pos = posOrig
                 //console.log('+')
                 continue
