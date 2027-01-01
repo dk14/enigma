@@ -163,8 +163,8 @@
         }
 
         const curIndex = curmem.findIndex((x, i) => 
-            x === undefined && 
-            curcountmem[i] === undefined 
+            x === undefined //&& 
+            //curcountmem[i] === undefined 
             && ready(accPlus[i], curmem) 
             && ready(accMinus[i], curmem)
             && ready(counterPlus[i], curcountmem)
@@ -988,7 +988,7 @@
         const isMemo = true
         const memo = isMemo ? new Map() : undefined
 
-        let N = 13
+        let N = 3
         
         let res = undefined
         let program = undefined
