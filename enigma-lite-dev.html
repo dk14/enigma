@@ -303,6 +303,356 @@
 
 
 </script>
+
+<script id="enigma-program-enumeration">
+    //todo proper order: lower rows have more complex loop vars (constants calculated first)
+
+    const MATRIX_NAMES = ["accPlus", "counterPlus", "counterMinus", "accMinus"]
+
+    const naiveInc = (p, N) => {
+        const limits = [4, N, N, 2]
+        const row = 1, matrix = 0, column = 2, noacc = 3
+        const order = [matrix,column,noacc,row]
+
+        const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
+
+        if (p[k3] + 1 < limits[k3]) p[k3]++
+        else if (p[k2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
+        else if (p[k1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
+        else if (p[k0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
+        else return [[0,0,0,0], true]
+
+        return [p, false]
+    }
+
+    const checkOrder = (left, middle, right) => {
+        const toStruct = p => {
+            if (!p) return undefined
+            const [m, row, col, notacc] = p
+            return {m, row, col, notacc}
+        }
+
+        const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
+        
+        const cmp = (a,b) => 
+                    a.row !== b.row ? a.row < b.row : true
+
+        if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
+
+        const l = toStruct(left), m = toStruct(middle), r = toStruct(right)
+        return l && r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
+        
+    }
+
+
+    const limit = -1
+    const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])]) + 1
+
+    const odometerStart = (nConnections, N, limit) => {
+        const odometer = [[0,1,0,0]]
+        nConnections--
+        let attempts = 0
+        let pos = 1
+        let pick = [...odometer[0]]
+
+        const seen = new Set()
+        
+        while (nConnections) {
+            attempts++
+            const candidateOdometer = [...odometer, pick]
+            const candidateN = span(candidateOdometer)
+            const candidateCfg = odometerToCfg(candidateOdometer, candidateN)
+            
+
+            if (checkOrder(odometer[pos - 1], pick, undefined) 
+                && validateCfg(candidateCfg, candidateN) && !seen.has(pick.toString())){
+
+                odometer.push(pick)
+                seen.add(pick.toString())
+                pick = [0,0,0,0]
+                pos++
+                nConnections--
+            } else {
+                const [res, carry] = naiveInc(pick, N)
+                if (carry) {
+                    //console.log(seen)
+                    const cfg = odometerToCfg(odometer, span(odometer))
+                    if (limit > 0) {
+                        return undefined
+                    } else {
+                        console.log(cfg)
+                        throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pic
+                    }
+                }
+                pick = res
+            }
+            if (limit > 0 && attempts > limit) {
+                return undefined
+                
+            }
+            
+        }
+
+        return [...odometer]
+    }
+
+    const odometerStep = async (odometer, N, pos, seen, seenF, seenOdo = new Set(), limit = -1) => {
+        odometer = [...odometer]
+        if (!pos) pos = odometer.length - 1
+
+        let posOrig = pos
+
+        let attempts = 0
+
+        while (true) {
+
+            const [inc, carry] = naiveInc(odometer[pos], N)
+            odometer[pos] = inc
+
+
+            const checkUniqueness = async (odo, N) => !seen ? true : (async () => {
+                //todo: check at all positions, move pos to failed position
+                //todo: check captures explicitly?
+
+                if(!seen.get("ctx")) {
+                    seen.set("ctx", {hits: 0, entries: 0})
+                }
+                const current = odo.slice(0, pos + 1)
+                seen.get("ctx").current = current
+                
+                const checkVarAmount = (programs) => {
+                    const match = programs.find(p => p.length >= current.length)
+                    if (match) {return false} else return true
+                }
+                const ctx = await acquireEnigmaCtx(span(current))
+                publishCfg(current, span(current))
+                
+                const res = await execute()
+                releaseEnigmaCtx(ctx)
+
+                attempts++
+
+                const noRedundandTautaulogy = !seen.has(res) || checkVarAmount(seen.get(res))
+                if (noRedundandTautaulogy) {
+                    seen.get("ctx").entries++
+                    if (!seen.has(res)) {seen.set(res, [res])} else seen.set(res, [...seen.get(res), current])
+                } else {
+                    seen.get("ctx").hits++
+                    posOrig = pos
+                }
+
+                return noRedundandTautaulogy
+            })()
+
+            const checkFunctionalUniqueness = async (odo, N) => !seenF ? true :  (() => {
+                //todo check if program contains repeating function bodies: exactly and forall x. f(x) = g(x)
+
+                //this guarantees total optimal order, eg f(f(f(x))) will be always compactified into 3 times f(x) loop. 
+                // And will come later in enumeration than lower true-loop-count subprograms
+            })()
+
+            const check = async () => 
+                checkOrder(odometer[pos-1], inc, odometer[pos+1])
+                && validateCfg(odometerToCfg(odometer, N), N)
+                && await checkUniqueness(odometer, N)
+                && await checkFunctionalUniqueness(odometer, N)
+
+            if (carry) {
+                if (seenOdo.has(odometer.toString())) return undefined
+                seenOdo.add(odometer.toString())
+                //console.log('-')
+                pos--
+                if (pos < 0) return undefined
+                continue
+            } else if (!await check()) {
+                if (limit > 0 && attempts > limit) return undefined
+                pos = posOrig
+                //console.log('+')
+                continue
+            } else {
+                odometer[pos] = inc
+                return [...odometer]
+            }
+        }
+    }
+
+    const odometerToCfg = (odometer, N) => {
+        if (!odometer) throw "odometer exhausted"
+        const cfg = {
+            accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            accMinus:     Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
+            counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
+        }
+        for (const [m, row, col, acc] of odometer) 
+            cfg[MATRIX_NAMES[m]][row][col] = acc ? 1 : undefined
+            
+        return cfg
+    }
+
+    const publishCfg = (odometer, N) => {
+        const cfg = odometerToCfg(odometer, N)
+        globalEnigmaCtx.cfg = cfg
+        globalEnigmaCtx.N = N
+        return cfg
+    }
+
+</script>
+<script id="enigma-prediction">
+
+
+    function bigintToBytes(n, length) {
+        if (n < 0n) throw new RangeError('negative');
+        if (n === 0n) return new Uint8Array(length ?? 1);
+
+        let hex = n.toString(16);
+        if (hex.length % 2) hex = '0' + hex;
+
+        const bytes = new Uint8Array(hex.length / 2);
+        for (let i = 0; i < bytes.length; i++)
+            bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+
+        if (length === undefined) return bytes;
+        if (bytes.length > length) throw new RangeError('does not fit');
+        const out = new Uint8Array(length); // left-pad with zeros
+        out.set(bytes, length - bytes.length);
+        return out;
+    }
+
+    const predict = async (prefix, limit, minlength, interrupt) => {
+
+        await (new Promise(c => setTimeout(c, 2000)))
+
+        const isMemo = true
+        const memo = isMemo ? new Map() : undefined
+
+        const seenOdo = new Set()
+
+        let N = 5
+        
+        let res = undefined
+        let program = undefined
+        let resCounter = 0
+
+        let results = new Set()
+
+        let factor = 5
+        let delta = 0
+        while(true) {
+            const ctx = await acquireEnigmaCtx(N)
+
+            
+
+            let start = undefined
+            while (!start) {
+                start = odometerStart(N * factor + delta, N, 10000)
+                if (!start) {
+                    N++
+                    delta+=30
+                }
+            }
+             
+            publishCfg(start, N)
+            releaseEnigmaCtx(ctx)
+
+            let state = start
+
+            const stats = () => memo ? `found: ${resCounter}, memo: ${memo.get("ctx").entries}, hits: ${memo.get("ctx").hits}, N = ${N}${memo.get("ctx").finished ? '\nawait next N...':''}`: ''
+
+
+            while(true) {
+                await (new Promise(c => setTimeout(c, 0)))
+                
+                if (interrupt && interrupt.interrupted) return undefined
+                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, 100000)
+
+                memo ? memo.get("ctx").finished = false : {}
+                if (!state) {
+                    memo ? memo.get("ctx").finished = true : {}
+                    break
+                }
+
+                const ctx = await acquireEnigmaCtx(N)
+
+                publishCfg(state, N)
+                res = await execute()
+                results.add(res)
+                if (!prefix) result(`${program}`)
+
+                if (res > 0) {
+                    resCounter++
+                    if (limit && resCounter > limit) {
+                        const bytes = bigintToBytes(res)
+                        if (minlength && bytes.length < minlength) {} else {
+                            releaseEnigmaCtx(ctx)
+                            return bytes
+                        }
+                         
+                    }
+                    if (!prefix) program = show()
+
+                    results = new Set([...results].reverse().slice(0, 10))
+
+                    if (!prefix) result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
+                }
+
+
+
+                releaseEnigmaCtx(ctx)
+
+                if (prefix) {
+                    prefix = [...prefix]
+                    const bytes = [...bigintToBytes(res)]
+
+                    if (bytes.length < prefix.length) continue
+
+                    
+                    for (let i = 0; i < bytes.length; i++) {
+            
+                        let found = true
+                        for (let j = 0; j < prefix.length; j++) {
+                            if (bytes[i + j] !== prefix[j]) {found = false; break}
+                        }
+                        if (found) {
+                            
+                            return new Uint8Array(bytes.slice(i + prefix.length))
+                        }
+                    }
+
+                }
+
+            }
+
+            N++
+            if (N > 10) delta = 30
+
+            //console.log("tests finished, ")
+            if (!prefix) result(`${program}\n = ${res} \n\n ${stats()}`)
+
+        }
+
+    };
+</script>
+<script id="enigma-program-enumeration-tests">
+
+    console.log("tests");
+
+    (async () => {
+        console.log("prediction test...")
+        const prediction = await predict(new Uint8Array([19, 21]), 400, 5)
+        console.log("result: " + (prediction ? [...prediction] : "not found"))
+        
+        console.log("prediction test2...")
+        const prediction2 = await predict(new Uint8Array([19, 22]), 10, 5)
+        console.log("result2: " + (prediction2 ? [...prediction2] : "not found"))
+ 
+    })();
+
+    predict()
+
+
+</script>
+
 <script id="enigma-dsl">
 
     const introAcc = ({where, from}) => {
@@ -783,354 +1133,6 @@
 
     runTests()
     
-
-</script>
-<script id="enigma-program-enumeration">
-    //todo proper order: lower rows have more complex loop vars (constants calculated first)
-
-    const MATRIX_NAMES = ["accPlus", "counterPlus", "counterMinus", "accMinus"]
-
-    const naiveInc = (p, N) => {
-        const limits = [4, N, N, 2]
-        const row = 1, matrix = 0, column = 2, noacc = 3
-        const order = [matrix,column,noacc,row]
-
-        const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
-
-        if (p[k3] + 1 < limits[k3]) p[k3]++
-        else if (p[k2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
-        else if (p[k1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
-        else if (p[k0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
-        else return [[0,0,0,0], true]
-
-        return [p, false]
-    }
-
-    const checkOrder = (left, middle, right) => {
-        const toStruct = p => {
-            if (!p) return undefined
-            const [m, row, col, notacc] = p
-            return {m, row, col, notacc}
-        }
-
-        const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
-        
-        const cmp = (a,b) => 
-                    a.row !== b.row ? a.row < b.row : true
-
-        if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
-
-        const l = toStruct(left), m = toStruct(middle), r = toStruct(right)
-        return l && r ? cmp(l, m) && cmp(m, r) : (l ? cmp(l,m): cmp(m, r))
-        
-    }
-
-
-    const limit = -1
-    const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])]) + 1
-
-    const odometerStart = (nConnections, N, limit) => {
-        const odometer = [[0,1,0,0]]
-        nConnections--
-        let attempts = 0
-        let pos = 1
-        let pick = [...odometer[0]]
-
-        const seen = new Set()
-        
-        while (nConnections) {
-            attempts++
-            const candidateOdometer = [...odometer, pick]
-            const candidateN = span(candidateOdometer)
-            const candidateCfg = odometerToCfg(candidateOdometer, candidateN)
-            
-
-            if (checkOrder(odometer[pos - 1], pick, undefined) 
-                && validateCfg(candidateCfg, candidateN) && !seen.has(pick.toString())){
-
-                odometer.push(pick)
-                seen.add(pick.toString())
-                pick = [0,0,0,0]
-                pos++
-                nConnections--
-            } else {
-                const [res, carry] = naiveInc(pick, N)
-                if (carry) {
-                    //console.log(seen)
-                    const cfg = odometerToCfg(odometer, span(odometer))
-                    if (limit > 0) {
-                        return undefined
-                    } else {
-                        console.log(cfg)
-                        throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pic
-                    }
-                }
-                pick = res
-            }
-            if (limit > 0 && attempts > limit) {
-                return undefined
-                
-            }
-            
-        }
-
-        return [...odometer]
-    }
-
-    const odometerStep = async (odometer, N, pos, seen, seenF, seenOdo = new Set(), limit = -1) => {
-        odometer = [...odometer]
-        if (!pos) pos = odometer.length - 1
-
-        let posOrig = pos
-
-        let attempts = 0
-
-        while (true) {
-
-            const [inc, carry] = naiveInc(odometer[pos], N)
-            odometer[pos] = inc
-
-
-            const checkUniqueness = async (odo, N) => !seen ? true : (async () => {
-                //todo: check at all positions, move pos to failed position
-                //todo: check captures explicitly?
-
-                if(!seen.get("ctx")) {
-                    seen.set("ctx", {hits: 0, entries: 0})
-                }
-                const current = odo.slice(0, pos + 1)
-                seen.get("ctx").current = current
-                
-                const checkVarAmount = (programs) => {
-                    const match = programs.find(p => p.length >= current.length)
-                    if (match) {return false} else return true
-                }
-                const ctx = await acquireEnigmaCtx(span(current))
-                publishCfg(current, span(current))
-                
-                const res = await execute()
-                releaseEnigmaCtx(ctx)
-
-                attempts++
-
-                const noRedundandTautaulogy = !seen.has(res) || checkVarAmount(seen.get(res))
-                if (noRedundandTautaulogy) {
-                    seen.get("ctx").entries++
-                    if (!seen.has(res)) {seen.set(res, [res])} else seen.set(res, [...seen.get(res), current])
-                } else {
-                    seen.get("ctx").hits++
-                    posOrig = pos
-                }
-
-                return noRedundandTautaulogy
-            })()
-
-            const checkFunctionalUniqueness = async (odo, N) => !seenF ? true :  (() => {
-                //todo check if program contains repeating function bodies: exactly and forall x. f(x) = g(x)
-
-                //this guarantees total optimal order, eg f(f(f(x))) will be always compactified into 3 times f(x) loop. 
-                // And will come later in enumeration than lower true-loop-count subprograms
-            })()
-
-            const check = async () => 
-                checkOrder(odometer[pos-1], inc, odometer[pos+1])
-                && validateCfg(odometerToCfg(odometer, N), N)
-                && await checkUniqueness(odometer, N)
-                && await checkFunctionalUniqueness(odometer, N)
-
-            if (carry) {
-                if (seenOdo.has(odometer.toString())) return undefined
-                seenOdo.add(odometer.toString())
-                //console.log('-')
-                pos--
-                if (pos < 0) return undefined
-                continue
-            } else if (!await check()) {
-                if (limit > 0 && attempts > limit) return undefined
-                pos = posOrig
-                //console.log('+')
-                continue
-            } else {
-                odometer[pos] = inc
-                return [...odometer]
-            }
-        }
-    }
-
-    const odometerToCfg = (odometer, N) => {
-        if (!odometer) throw "odometer exhausted"
-        const cfg = {
-            accPlus:      Array(N).fill(undefined).map(() => Array(N).fill(0)),
-            accMinus:     Array(N).fill(undefined).map(() => Array(N).fill(0)),
-            counterPlus:  Array(N).fill(undefined).map(() => Array(N).fill(0)),
-            counterMinus: Array(N).fill(undefined).map(() => Array(N).fill(0)),
-        }
-        for (const [m, row, col, acc] of odometer) 
-            cfg[MATRIX_NAMES[m]][row][col] = acc ? 1 : undefined
-            
-        return cfg
-    }
-
-    const publishCfg = (odometer, N) => {
-        const cfg = odometerToCfg(odometer, N)
-        globalEnigmaCtx.cfg = cfg
-        globalEnigmaCtx.N = N
-        return cfg
-    }
-
-</script>
-<script id="enigma-prediction">
-
-
-    function bigintToBytes(n, length) {
-        if (n < 0n) throw new RangeError('negative');
-        if (n === 0n) return new Uint8Array(length ?? 1);
-
-        let hex = n.toString(16);
-        if (hex.length % 2) hex = '0' + hex;
-
-        const bytes = new Uint8Array(hex.length / 2);
-        for (let i = 0; i < bytes.length; i++)
-            bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-
-        if (length === undefined) return bytes;
-        if (bytes.length > length) throw new RangeError('does not fit');
-        const out = new Uint8Array(length); // left-pad with zeros
-        out.set(bytes, length - bytes.length);
-        return out;
-    }
-
-    const predict = async (prefix, limit, minlength, interrupt) => {
-
-        await (new Promise(c => setTimeout(c, 2000)))
-
-        const isMemo = true
-        const memo = isMemo ? new Map() : undefined
-
-        const seenOdo = new Set()
-
-        let N = 5
-        
-        let res = undefined
-        let program = undefined
-        let resCounter = 0
-
-        let results = new Set()
-
-        let factor = 5
-        let delta = 0
-        while(true) {
-            const ctx = await acquireEnigmaCtx(N)
-
-            
-
-            let start = undefined
-            while (!start) {
-                start = odometerStart(N * factor + delta, N, 10000)
-                if (!start) {
-                    N++
-                    delta+=30
-                }
-            }
-             
-            publishCfg(start, N)
-            releaseEnigmaCtx(ctx)
-
-            let state = start
-
-            const stats = () => memo ? `found: ${resCounter}, memo: ${memo.get("ctx").entries}, hits: ${memo.get("ctx").hits}, N = ${N}${memo.get("ctx").finished ? '\nawait next N...':''}`: ''
-
-
-            while(true) {
-                await (new Promise(c => setTimeout(c, 0)))
-                
-                if (interrupt && interrupt.interrupted) return undefined
-                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, 100000)
-
-                memo ? memo.get("ctx").finished = false : {}
-                if (!state) {
-                    memo ? memo.get("ctx").finished = true : {}
-                    break
-                }
-
-                const ctx = await acquireEnigmaCtx(N)
-
-                publishCfg(state, N)
-                res = await execute()
-                results.add(res)
-                if (!prefix) result(`${program}`)
-
-                if (res > 0) {
-                    resCounter++
-                    if (limit && resCounter > limit) {
-                        const bytes = bigintToBytes(res)
-                        if (minlength && bytes.length < minlength) {} else {
-                            releaseEnigmaCtx(ctx)
-                            return bytes
-                        }
-                         
-                    }
-                    if (!prefix) program = show()
-
-                    results = new Set([...results].reverse().slice(0, 10))
-
-                    if (!prefix) result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
-                }
-
-
-
-                releaseEnigmaCtx(ctx)
-
-                if (prefix) {
-                    prefix = [...prefix]
-                    const bytes = [...bigintToBytes(res)]
-
-                    if (bytes.length < prefix.length) continue
-
-                    
-                    for (let i = 0; i < bytes.length; i++) {
-            
-                        let found = true
-                        for (let j = 0; j < prefix.length; j++) {
-                            if (bytes[i + j] !== prefix[j]) {found = false; break}
-                        }
-                        if (found) {
-                            
-                            return new Uint8Array(bytes.slice(i + prefix.length))
-                        }
-                    }
-
-                }
-
-            }
-
-            N++
-            if (N > 10) delta = 30
-
-            //console.log("tests finished, ")
-            if (!prefix) result(`${program}\n = ${res} \n\n ${stats()}`)
-
-        }
-
-    };
-</script>
-<script id="enigma-program-enumeration-tests">
-
-    console.log("tests");
-
-    (async () => {
-        console.log("prediction test...")
-        const prediction = await predict(new Uint8Array([19, 21]), 400, 5)
-        console.log("result: " + (prediction ? [...prediction] : "not found"))
-        
-        console.log("prediction test2...")
-        const prediction2 = await predict(new Uint8Array([19, 22]), 10, 5)
-        console.log("result2: " + (prediction2 ? [...prediction2] : "not found"))
- 
-    })();
-
-    predict()
-
 
 </script>
 
