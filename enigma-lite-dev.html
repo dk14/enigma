@@ -840,7 +840,7 @@
     const limit = -1
     const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])]) + 1
 
-    const odometerStart = (nConnections, N) => {
+    const odometerStart = (nConnections, N, limit) => {
         const odometer = [[0,1,0,0]]
         nConnections--
         let attempts = 0
@@ -867,15 +867,19 @@
             } else {
                 const [res, carry] = naiveInc(pick, N)
                 if (carry) {
-                    console.log(seen)
+                    //console.log(seen)
                     const cfg = odometerToCfg(odometer, span(odometer))
-                    console.log(cfg)
-                    throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
+                    if (limit > 0) {
+                        return undefined
+                    } else {
+                        console.log(cfg)
+                        throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pic
+                    }
                 }
                 pick = res
             }
             if (limit > 0 && attempts > limit) {
-                throw "too many attempts"
+                return undefined
                 
             }
             
@@ -884,11 +888,13 @@
         return [...odometer]
     }
 
-    const odometerStep = async (odometer, N, pos, seen, seenF, seenOdo = new Set()) => {
+    const odometerStep = async (odometer, N, pos, seen, seenF, seenOdo = new Set(), limit = -1) => {
         odometer = [...odometer]
         if (!pos) pos = odometer.length - 1
 
         let posOrig = pos
+
+        let attempts = 0
 
         while (true) {
 
@@ -915,6 +921,8 @@
                 
                 const res = await execute()
                 releaseEnigmaCtx(ctx)
+
+                attempts++
 
                 const noRedundandTautaulogy = !seen.has(res) || checkVarAmount(seen.get(res))
                 if (noRedundandTautaulogy) {
@@ -949,6 +957,7 @@
                 if (pos < 0) return undefined
                 continue
             } else if (!await check()) {
+                if (limit > 0 && attempts > limit) return undefined
                 pos = posOrig
                 //console.log('+')
                 continue
@@ -999,11 +1008,22 @@
         let program = undefined
         let resCounter = 0
 
-        const results = new Set()
+        let results = new Set()
 
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
-            const start = odometerStart(N * N, N)
+
+            let factor = 5
+
+            let start = undefined
+            while (!start) {
+                start = odometerStart(N * 5, N, 10000000)
+                if (!start) {
+                    N--
+                    factor++
+                }
+            }
+             
             publishCfg(start, N)
             releaseEnigmaCtx(ctx)
 
@@ -1016,7 +1036,7 @@
                 await (new Promise(c => setTimeout(c, 0)))
                 
                 
-                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo)
+                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, -1)
 
                 memo ? memo.get("ctx").finished = false : {}
                 if (!state) {
@@ -1034,7 +1054,10 @@
                 if (res > 0) {
                     resCounter++
                     program = show()
-                    result(`${program}\n = ${res} [${[...results]}] \n\n ${stats()}`)
+
+                    results = new Set([...results].reverse().slice(0, 100))
+
+                    result(`${program}\n = ${res} with [${[...results]}] \n\n ${stats()}`)
                 }
 
                 releaseEnigmaCtx(ctx)
