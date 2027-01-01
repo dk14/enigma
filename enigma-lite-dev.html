@@ -139,7 +139,7 @@
         return seen
     }
 
-    const step = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
+    const enigmaStep = ({globalState: {cfg: {accPlus, accMinus, counterPlus, counterMinus}, mem: {accMem, counterMem}, memo, coverage: {zeroCovered, oneCovered}} = globalEnigmaCtx, st: {cursor, prevSt, prevCounter}}) => {
         const st = {cursor, prevSt, prevCounter}
         const cfg = {accPlus, accMinus, counterPlus, counterMinus}
 
@@ -282,7 +282,7 @@
 
         while (!frame.finished) {
             try {
-                frame = step({st: frame})
+                frame = enigmaStep({st: frame})
                 trace.push(frame)
                 if (trace.length > traceLimit) trace.shift()
                 if (++frameCount > frameLimit && frameLimit !== -1) {
