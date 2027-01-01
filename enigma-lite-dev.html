@@ -90,7 +90,7 @@
 
     const minZero = (res) => res < 0n ? 0n : res
 
-    const validateMatrix = (mat, N, log=false) => {
+    const validateMatrixEnigma = (mat, N, log=false) => {
         for([i, row] of mat.entries()){
             if (i >= N) return false
             for ([j, x] of row.entries()) {
@@ -110,10 +110,10 @@
         if (!cfg) cfg = globalEnigmaCtx.cfg
         if (!N) N = globalEnigmaCtx.N
 
-        return validateMatrix(cfg.accPlus, N) &&
-        validateMatrix(cfg.accMinus, N) &&
-        validateMatrix(cfg.counterPlus, N) &&
-        validateMatrix(cfg.counterMinus, N) &&
+        return validateMatrixEnigma(cfg.accPlus, N) &&
+        validateMatrixEnigma(cfg.accMinus, N) &&
+        validateMatrixEnigma(cfg.counterPlus, N) &&
+        validateMatrixEnigma(cfg.counterMinus, N) &&
         validatePositivity(cfg.accPlus, cfg.accMinus) &&
         validatePositivity(cfg.counterPlus, cfg.counterMinus) &&
         allDeps(N-1, cfg).size === N
@@ -344,8 +344,6 @@
         
     }
 
-
-    const limit = -1
     const span = (odometer) => Math.max(...[...odometer.map(x => x[1]), ...odometer.map(x => x[2])]) + 1
 
     const odometerStart = (nConnections, N, limit) => {

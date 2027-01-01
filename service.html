@@ -1834,124 +1834,7 @@
     }
 
 </script>
-<script id="enigma-dsl">
 
-    if (!isWorker() && window.enableWebWorker) throw "worker mode";
-
-    // ---------------------------------------------------------------------------------------------------
-    // DSL
-
-    const dsl = (mock = false) => {
-
-        let synteticVarCounter = 0
-
-        const vars = []
-        const matrix = []
-        const ops = []
-
-        const index = (variable) => vars.findIndex(x => x === variable)
-
-        const addVar = (variable) => {
-            if (index(variable) === -1) {
-                vars.push(variable)
-                matrix.forEach(row => row.push(0))
-                matrix.push(Array(vars.length).fill(0))
-                ops.forEach(row => row.push(0))
-                ops.push(Array(vars.length).fill(0))
-            }
-            return variable
-        }
-
-        const newVar = () => {
-            synteticVarCounter++
-            return addVar(synteticVarCounter.toString())
-        }
-
-        const sum = (a, b) => {
-            const c = newVar()
-            matrix[index(c)][index(a)] = 1
-            matrix[index(c)][index(b)] = 1
-            ops[index(c)][index(b)] = 0
-            return c
-        }
-           
-        const diff = (a, b) => {
-            const c = newVar()
-            matrix[index(c)][index(a)] = 1
-            matrix[index(c)][index(b)] = 1
-            ops[index(c)][index(b)] = index(a) > index(b) ? 1 : 2
-            return c
-        }
-
-        const zero = () => diff(one(), one())
-
-        const firstVar = newVar()
-        
-        const one = () => {
-            const v = newVar()
-            matrix[index(v)][index(firstVar)] = 1
-            return v
-        }
-
-        const times = (counterOriginal, startOriginal, handler) => {
-            const counter = sum(zero(), counterOriginal)
-            const start = sum(zero(), startOriginal) 
-
-            const [end, counterEnd] = handler(start, counter)
-            const order = [index(counter), index(start), index(end), index(counterEnd)]
-            const isSorted = arr => arr.every((v,i,a) => !i || a[i-1] <= v);
-            if (!isSorted(order)) throw `order: ${order}`
-            const result = newVar()
-
-            matrix[index(result)][index(counter)] = 1
-            matrix[index(result)][index(start)] = 1
-            matrix[index(result)][index(end)] = 1
-            matrix[index(result)][index(counterEnd)] = 1
-
-            ops[index(result)][index(counterEnd)] = 3
-
-            return result
-        }
-
-        const id = (variable) => sum(variable, zero())
-
-        const cfg = () => {
-            return {n: vars.length, i: undefined, matrix, ops}
-        }
-
-        return {matrix, zero, one, sum, diff, times, id, cfg}
-    }
-
-    const mul = (op = dsl(), mul1, mul2) => {
-        return op.times(mul1, op.zero(), (acc, counter) => {
-            return [op.sum(acc, mul2), op.diff(counter, op.one())]
-        })
-    }
-
-    const div = (op = dsl(), arg, divisor) => { //todo adjust for mod?
-        return op.times(arg, op.zero(), (acc, counter) => {
-            return [op.sum(acc, op.one()), op.diff(counter, divisor)]
-        })
-    }
-
-    const mod = (op = dsl(), arg, divisor) => {
-        return op.times(arg, op.zero(), (acc, counter) => {
-            return [op.id(counter), op.diff(counter, op.id(divisor))]
-        })
-    }
-
-    const factorial = (op = dsl(), arg) => {
-        return op.times(arg, op.one(), (acc, counter) => {
-            return [mul(op, acc, counter), op.diff(counter, op.one())]
-        })
-    }
-
-    const exp = (op = dsl(), arg) => {
-        return op.times(arg, op.one(), (acc, counter) => {
-            return [mul(op, acc, arg), op.diff(counter, op.one())]
-        })
-    }
-</script>
 <script id="enigma-machine">
 
     if (!isWorker() && window.enableWebWorker) throw "worker mode";
@@ -2553,6 +2436,8 @@
     </script>
 
     <script id="DLP"></script>
+
+    
 
     <script id="explorer-p2p">
         if (!isWorker() && window.enableWebWorker) throw "worker mode";
@@ -3298,7 +3183,7 @@ ${bounties.map(b => "mnemonic: " + b.mnemonic + "</br>address: " + b.address + "
         let callCounter = 0
 
         const scripts = ['workerHelper', 'workerMainScript', 'ComputationExample', 'UI-framework', 'dsl', 'dsl-high', 'solver-memoization', 'solver', 'SHA', 'DLP', 'explorer-p2p', 
-        'enigma-util', 'enigma-memoize', 'enigma-generation', 'enigma-dsl', 'enigma-machine', 'enigma-enumeration', 'MAIN']
+        'enigma-util', 'enigma-memoize', 'enigma-generation', 'enigma-machine', 'enigma-enumeration', 'MAIN']
 
         const wokeScriptContent = scripts.map(name => document.getElementById(name)).map(script => script.textContent).join("\n\n")
 
