@@ -827,10 +827,7 @@
         const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
         
         const cmp = (a,b) => 
-                    a.row !== b.row ? a.row < b.row :
-                        (a.col !== b.col ? a.col < b.col : 
-                            (a.notacc !== b.notacc ? a.notacc > b.notacc : true))
-
+                    a.row !== b.row ? a.row < b.row : true
 
         if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
 
@@ -860,7 +857,7 @@
             
 
             if (checkOrder(odometer[pos - 1], pick, undefined) 
-                && validateCfg(candidateCfg, candidateN)){
+                && validateCfg(candidateCfg, candidateN) && !seen.has(pick.toString())){
 
                 odometer.push(pick)
                 seen.add(pick.toString())
@@ -870,6 +867,7 @@
             } else {
                 const [res, carry] = naiveInc(pick, N)
                 if (carry) {
+                    console.log(seen)
                     const cfg = odometerToCfg(odometer, span(odometer))
                     console.log(cfg)
                     throw "cannot satisfy, partial: " + odometer.map(x => "[" + x.toString() + "]") + " last pick: " + pick
@@ -886,7 +884,7 @@
         return [...odometer]
     }
 
-    const odometerStep = async (odometer, N, pos, seen, seenF) => {
+    const odometerStep = async (odometer, N, pos, seen, seenF, seenOdo = new Set()) => {
         odometer = [...odometer]
         if (!pos) pos = odometer.length - 1
 
@@ -944,6 +942,8 @@
                 && await checkFunctionalUniqueness(odometer, N)
 
             if (carry) {
+                if (seenOdo.has(odometer.toString())) return undefined
+                seenOdo.add(odometer.toString())
                 //console.log('-')
                 pos--
                 if (pos < 0) return undefined
@@ -988,8 +988,10 @@
 
         await (new Promise(c => setTimeout(c, 2000)))
 
-        const isMemo = true
+        const isMemo = false
         const memo = isMemo ? new Map() : undefined
+
+        const seenOdo = new Set()
 
         let N = 3
         
@@ -1001,7 +1003,7 @@
 
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
-            const start = odometerStart(N + 4, N)
+            const start = odometerStart(N * N, N)
             publishCfg(start, N)
             releaseEnigmaCtx(ctx)
 
@@ -1011,10 +1013,10 @@
 
 
             while(true) {
-                await (new Promise(c => setTimeout(c, 10)))
+                await (new Promise(c => setTimeout(c, 0)))
                 
                 
-                state = await odometerStep(state, N, undefined, memo)
+                state = await odometerStep(state, N, undefined, memo, undefined, seenOdo)
 
                 memo ? memo.get("ctx").finished = false : {}
                 if (!state) {
@@ -1039,7 +1041,9 @@
 
             }
 
-            console.log("tests finished, ")
+            N++
+
+            //console.log("tests finished, ")
             result(`${program}\n = ${res} \n\n ${stats()}`)
 
         }
