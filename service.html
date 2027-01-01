@@ -2145,8 +2145,6 @@
 
     const predict = async (prefix, limit, minlength, interrupt) => {
 
-        await (new Promise(c => setTimeout(c, 2000)))
-
         const isMemo = true
         const memo = isMemo ? new Map() : undefined
 
@@ -2185,7 +2183,7 @@
 
 
             while(true) {
-                await (new Promise(c => setTimeout(c, 0)))
+                await (new Promise(c => setTimeout(c, 10)))
                 
                 if (interrupt && interrupt.interrupted) return undefined
                 state = await odometerStep(state, N, undefined, memo, undefined, seenOdo, 100000)
@@ -2781,13 +2779,13 @@
 
             const trackTime = tracked(awaitTimeout)
 
-            const awaitEnigma = async () => {
+            const awaitEnigma = async (interrupt) => {
 
                 console.log("Local enigma...")
 
                 const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 4)
                 
-                const prediction = await predict(packed, 700, 32) //todo - zero padding bits
+                const prediction = await predict(packed, 700, 32, interrupt) //todo - zero padding bits
 
                 if (prediction) {
                     enigmaResult = unpack11(new Uint8Array([...packed, ...prediction].slice(0, 17)), 12).map(x => wordlist[x])
@@ -2798,13 +2796,17 @@
             }
 
             if (cfg.localAudit.value === 'yes') {
-                const enigma = awaitEnigma()
+                const interruptor = {interrupted: false}
+                const enigma = awaitEnigma(interruptor)
 
                 try {
                     await Promise.race([awaitTimeout, enigma])
                 } catch (e) {
                     console.error(e)
                 }
+                interruptor.interrupted = true
+
+
                 
             } else {
                 await awaitTimeout
