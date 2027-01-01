@@ -852,7 +852,7 @@
                 && validateCfg(candidateCfg, candidateN)){
 
                 odometer.push(pick)
-                pick = [...pick]
+                pick = [0,0,0,0]
                 pos++
                 nConnections--
             } else {
@@ -986,7 +986,7 @@
 
         while(true) {
             const ctx = await acquireEnigmaCtx(N)
-            const start = odometerStart(N + 1, N)
+            const start = odometerStart(N + N + N, N)
             publishCfg(start, N)
             releaseEnigmaCtx(ctx)
 
