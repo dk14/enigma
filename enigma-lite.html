@@ -932,9 +932,9 @@
         let state = start
         let pn = 0
 
-        await (new Promise(c => setTimeout(c, 2000)))
+        await (new Promise(c => setTimeout(c, 1000)))
         while(pn < 300) {
-            await (new Promise(c => setTimeout(c, 50)))
+            await (new Promise(c => setTimeout(c, 20)))
             
             const ctx = ackuireEnigmaCtx(N)
             state = await odometerStep(state, N)
