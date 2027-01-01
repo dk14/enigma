@@ -798,7 +798,7 @@
 
         const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
 
-        if (p[3] + 1 < limits[k3]) p[k3]++
+        if (p[k3] + 1 < limits[k3]) p[k3]++
         else if (p[2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
         else if (p[1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
         else if (p[0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
