@@ -2783,29 +2783,12 @@
 
             const awaitEnigma = async () => {
 
-                console.log("AWAIT ENIGMA...")
-                const [res, cfg] = await enumerateParUntil((number) => {
-                    console.log("RETURN UNDEFINED")
-                    return undefined
+                const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 4)
+                
+                const prediction = predict(packed, 100, 32) //todo - zero padding bits
 
-
-                    try {
-
-                        if (trackTime.done) return undefined
-
-                        const packed = pack11(partialReveal.map(word => wordlist.findIndex(w => w === word))).slice(0, 16)
-                        const guess = bigintToBytes(x)
-
-                        return guess.length > 16 && isBitPrefix(packed, partialReveal.length, guess)
-                    } catch (e) {
-                        console.error(e)
-                    }
-                })
-
-                console.log("AWAIT ENIGMA FINISHED")
-
-                if (res) {
-                    enigmaResult = unpack11(bigintToBytes(res).slice(0, 16)).map(x => wordlist[x])
+                if (prediction) {
+                    enigmaResult = unpack11(new Uint8Array([...packed, ...prediction].slice(0, 16))).map(x => wordlist[x])
                 }
                 
             }
