@@ -931,8 +931,10 @@
         let state = start
         let pn = 0
 
+        const limit = 3000
+
         await (new Promise(c => setTimeout(c, 1000)))
-        while(pn < 300) {
+        while(pn < limit) {
             await (new Promise(c => setTimeout(c, 20)))
             
             const ctx = ackuireEnigmaCtx(N)
@@ -952,6 +954,10 @@
 
             pn++
         }
+
+        console.log("tests finished, " + (pn < limit))
+
+        
         
 
 
