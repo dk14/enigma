@@ -790,15 +790,18 @@
 </script>
 <script id="enigma-program-enumeration">
 
-    const MATRIX_NAMES = ["accPlus", "accMinus", "counterPlus", "counterMinus"]
+    const MATRIX_NAMES = ["accPlus", "counterPlus", "counterMinus", "accMinus"]
 
     const naiveInc = (p, N) => {
         const limits = [4, N, N, 2]
+        const order = [0,1,2,3]
 
-        if (p[3] + 1 < limits[3]) p[3]++
-        else if (p[2] + 1 < limits[2]) {p[3] = 0; p[2]++}
-        else if (p[1] + 1 < limits[1]) {p[2] = 0; p[1]++}
-        else if (p[0] + 1 < limits[0]) {p[1] = 0; p[0]++}
+        const k0 = order[0], k1 = order[1], k2 = order[2], k3 = order[3]
+
+        if (p[3] + 1 < limits[k3]) p[k3]++
+        else if (p[2] + 1 < limits[k2]) {p[k3] = 0; p[k2]++}
+        else if (p[1] + 1 < limits[k1]) {p[k2] = 0; p[k1]++}
+        else if (p[0] + 1 < limits[k0]) {p[k1] = 0; p[k0]++}
         else return [[0,0,0,0], true]
 
         return [p, false]
@@ -813,7 +816,9 @@
 
         const cmpA = (a, b) => a && b && a.every((x, i) => x === b[i])
         const cmp = (a,b) => 
-            a.row === b.row ? (a.col === b.col ? a.col < b.col: a.isLoop === b.isLoop ? a.isLoop < b.isLoop : true) : (a.row < b.row)
+            a.row !== b.row ? a.row < b.row :
+                (a.col !== b.col ? a.col < b.col : 
+                    (a.isLoop !== b.isLoop ? a.isLoop > b.isLoop : true))
 
         if (cmpA(left, right) || cmpA(left, middle) || cmpA(right, middle)) return false
 
@@ -1003,6 +1008,7 @@
 
                 publishCfg(state, N)
                 res = await execute()
+                result(`${program}`)
 
                 if (res > 0) {
                     resCounter++

@@ -790,7 +790,7 @@
 </script>
 <script id="enigma-program-enumeration">
 
-    const MATRIX_NAMES = ["accPlus", "accMinus", "counterPlus", "counterMinus"]
+    const MATRIX_NAMES = ["accPlus", "counterPlus", "counterMinus", "accMinus"]
 
     const naiveInc = (p, N) => {
         const limits = [4, N, N, 2]
@@ -1008,6 +1008,7 @@
 
                 publishCfg(state, N)
                 res = await execute()
+                result(`${program}`)
 
                 if (res > 0) {
                     resCounter++
