@@ -876,7 +876,8 @@
             const checkFunctionalUniqueness = async (odo, N) => !seen ? true :  (() => {
                 //todo check if program contains repeating function bodies: exactly and forall x. f(x) = g(x)
 
-                //this guarantees total optimal order, eg f(f(f(x))) will be always compactified into 3 times f(x) loop.
+                //this guarantees total optimal order, eg f(f(f(x))) will be always compactified into 3 times f(x) loop. 
+                // And will come later in enumeration than lower true-loop-count subprograms
             })()
 
             const check = async () => 
